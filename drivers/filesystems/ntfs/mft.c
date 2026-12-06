@@ -2145,6 +2145,16 @@ UpdateFileNameRecordWorker(PDEVICE_EXTENSION Vcb,
     }
 
     IndexRoot = (PINDEX_ROOT_ATTRIBUTE)IndexRecord;
+    if (IndexRoot->SizeOfEntry != Vcb->NtfsInfo.BytesPerIndexRecord)
+    {
+        /* IndexRecord was sized from the boot sector; a larger on-disk block size would overflow it (F24b). */
+        DPRINT1("Index block size %lu does not match the volume (%lu)
+", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
+        ExFreePoolWithTag(IndexRecord, TAG_NTFS);
+        ReleaseAttributeContext(IndexRootCtx);
+        ExFreeToNPagedLookasideList(&Vcb->FileRecLookasideList, MftRecord);
+        return STATUS_FILE_CORRUPT_ERROR;
+    }
     IndexEntry = (PINDEX_ENTRY_ATTRIBUTE)((PCHAR)&IndexRoot->Header + IndexRoot->Header.FirstEntryOffset);
     // Index root is always resident.
     /* TotalSizeOfEntries is measured from the index header, not from the
@@ -4250,6 +4260,16 @@ NtfsFindMftRecord(PDEVICE_EXTENSION Vcb,
 
     ReadAttribute(Vcb, IndexRootCtx, 0, IndexRecord, Vcb->NtfsInfo.BytesPerIndexRecord);
     IndexRoot = (PINDEX_ROOT_ATTRIBUTE)IndexRecord;
+    if (IndexRoot->SizeOfEntry != Vcb->NtfsInfo.BytesPerIndexRecord)
+    {
+        /* IndexRecord was sized from the boot sector; a larger on-disk block size would overflow it (F24b). */
+        DPRINT1("Index block size %lu does not match the volume (%lu)
+", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
+        ReleaseAttributeContext(IndexRootCtx);
+        ExFreePoolWithTag(IndexRecord, TAG_NTFS);
+        ExFreeToNPagedLookasideList(&Vcb->FileRecLookasideList, MftRecord);
+        return STATUS_FILE_CORRUPT_ERROR;
+    }
     IndexEntry = (PINDEX_ENTRY_ATTRIBUTE)((PCHAR)&IndexRoot->Header + IndexRoot->Header.FirstEntryOffset);
     /* Index root is always resident. */
     /* TotalSizeOfEntries is measured from the index header, not from the

@@ -1018,7 +1018,7 @@ CreateIndexBufferFromBTreeNode(PDEVICE_EXTENSION DeviceExt,
     RtlZeroMemory(IndexBuffer, BufferSize);
     IndexBuffer->Ntfs.Type = NRH_INDX_TYPE;
     IndexBuffer->Ntfs.UsaOffset = 0x28;
-    IndexBuffer->Ntfs.UsaCount = 9;
+    IndexBuffer->Ntfs.UsaCount = (USHORT)(BufferSize / 512 + 1);
 
     // TODO: Check bitmap for VCN
     ASSERT(Node->HasValidVCN);

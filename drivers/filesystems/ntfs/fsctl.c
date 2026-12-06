@@ -255,12 +255,31 @@ NtfsGetVolumeData(PDEVICE_OBJECT DeviceObject,
     NtfsInfo->SerialNumber = BootSector->EBPB.SerialNumber;
     if (BootSector->EBPB.ClustersPerMftRecord > 0)
         NtfsInfo->BytesPerFileRecord = BootSector->EBPB.ClustersPerMftRecord * NtfsInfo->BytesPerCluster;
+    else if (BootSector->EBPB.ClustersPerMftRecord >= -31)
+        NtfsInfo->BytesPerFileRecord = 1UL << (-BootSector->EBPB.ClustersPerMftRecord);
     else
-        NtfsInfo->BytesPerFileRecord = 1 << (-BootSector->EBPB.ClustersPerMftRecord);
+        NtfsInfo->BytesPerFileRecord = 0;
     if (BootSector->EBPB.ClustersPerIndexRecord > 0)
         NtfsInfo->BytesPerIndexRecord = BootSector->EBPB.ClustersPerIndexRecord * NtfsInfo->BytesPerCluster;
+    else if (BootSector->EBPB.ClustersPerIndexRecord >= -31)
+        NtfsInfo->BytesPerIndexRecord = 1UL << (-BootSector->EBPB.ClustersPerIndexRecord);
     else
-        NtfsInfo->BytesPerIndexRecord = 1 << (-BootSector->EBPB.ClustersPerIndexRecord);
+        NtfsInfo->BytesPerIndexRecord = 0;
+
+    /* F24c: record sizes drive pool allocations and fixup strides; accept only powers of two in
+     * 512..65536 with index records at least as large as file records. */
+    if (NtfsInfo->BytesPerFileRecord < 512 || NtfsInfo->BytesPerFileRecord > 65536 ||
+        (NtfsInfo->BytesPerFileRecord & (NtfsInfo->BytesPerFileRecord - 1)) != 0 ||
+        NtfsInfo->BytesPerIndexRecord < 512 || NtfsInfo->BytesPerIndexRecord > 65536 ||
+        (NtfsInfo->BytesPerIndexRecord & (NtfsInfo->BytesPerIndexRecord - 1)) != 0 ||
+        NtfsInfo->BytesPerIndexRecord < NtfsInfo->BytesPerFileRecord)
+    {
+        DPRINT1("Invalid record sizes in the boot sector: file %lu, index %lu
+",
+                NtfsInfo->BytesPerFileRecord, NtfsInfo->BytesPerIndexRecord);
+        ExFreePool(BootSector);
+        return STATUS_UNRECOGNIZED_VOLUME;
+    }
 
     DPRINT("Boot sector information:\n");
     DPRINT("  BytesPerSector:         %hu\n", BootSector->BPB.BytesPerSector);

@@ -274,8 +274,7 @@ NtfsGetVolumeData(PDEVICE_OBJECT DeviceObject,
         (NtfsInfo->BytesPerIndexRecord & (NtfsInfo->BytesPerIndexRecord - 1)) != 0 ||
         NtfsInfo->BytesPerIndexRecord < NtfsInfo->BytesPerFileRecord)
     {
-        DPRINT1("Invalid record sizes in the boot sector: file %lu, index %lu
-",
+        DPRINT1("Invalid record sizes in the boot sector: file %lu, index %lu\n",
                 NtfsInfo->BytesPerFileRecord, NtfsInfo->BytesPerIndexRecord);
         ExFreePool(BootSector);
         return STATUS_UNRECOGNIZED_VOLUME;

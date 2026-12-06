@@ -1047,7 +1047,7 @@ NtfsCreateEmptyFileRecord(PDEVICE_EXTENSION DeviceExt)
 
     // size of USA (in ULONG's) will be 1 (for USA number) + 1 for every sector the file record uses
     FileRecord->BytesAllocated = DeviceExt->NtfsInfo.BytesPerFileRecord;
-    FileRecord->Ntfs.UsaCount = (FileRecord->BytesAllocated / DeviceExt->NtfsInfo.BytesPerSector) + 1;
+    FileRecord->Ntfs.UsaCount = (FileRecord->BytesAllocated / 512) + 1;
 
     // setup other file record fields
     FileRecord->SequenceNumber = 1;

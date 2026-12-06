@@ -318,6 +318,39 @@ done:
     return nResult;
 }
 
+/*
+ * Open a service by its key name, falling back to its display name
+ * ("net start server" names the display name of LanmanServer).
+ * On failure returns NULL and leaves the error of the key-name attempt.
+ */
+SC_HANDLE
+OpenServiceByAnyName(
+    SC_HANDLE hManager,
+    LPCWSTR lpName,
+    DWORD dwDesiredAccess)
+{
+    WCHAR szKeyName[256];
+    DWORD cchKeyName = ARRAYSIZE(szKeyName);
+    SC_HANDLE hService;
+    DWORD dwError;
+
+    hService = OpenServiceW(hManager, lpName, dwDesiredAccess);
+    if (hService != NULL)
+        return hService;
+
+    dwError = GetLastError();
+    if (dwError == ERROR_SERVICE_DOES_NOT_EXIST &&
+        GetServiceKeyNameW(hManager, lpName, szKeyName, &cchKeyName))
+    {
+        hService = OpenServiceW(hManager, szKeyName, dwDesiredAccess);
+        if (hService != NULL)
+            return hService;
+    }
+
+    SetLastError(dwError);
+    return NULL;
+}
+
 INT unimplemented(INT argc, WCHAR **argv)
 {
     ConPuts(StdOut, L"This command is not implemented yet\n");

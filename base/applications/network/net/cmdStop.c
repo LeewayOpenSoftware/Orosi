@@ -40,7 +40,7 @@ INT cmdStop(INT argc, WCHAR **argv)
 
     hManager = OpenSCManagerW(NULL,
                               SERVICES_ACTIVE_DATABASE,
-                              SC_MANAGER_ENUMERATE_SERVICE);
+                              SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE);
     if (hManager == NULL)
     {
         dwError = GetLastError();
@@ -48,9 +48,9 @@ INT cmdStop(INT argc, WCHAR **argv)
         goto done;
     }
 
-    hService = OpenServiceW(hManager,
-                            argv[2],
-                            SERVICE_STOP);
+    hService = OpenServiceByAnyName(hManager,
+                                   argv[2],
+                                   SERVICE_STOP);
     if (hService == NULL)
     {
         dwError = GetLastError();

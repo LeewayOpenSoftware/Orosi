@@ -2148,8 +2148,7 @@ UpdateFileNameRecordWorker(PDEVICE_EXTENSION Vcb,
     if (IndexRoot->SizeOfEntry != Vcb->NtfsInfo.BytesPerIndexRecord)
     {
         /* IndexRecord was sized from the boot sector; a larger on-disk block size would overflow it (F24b). */
-        DPRINT1("Index block size %lu does not match the volume (%lu)
-", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
+        DPRINT1("Index block size %lu does not match the volume (%lu)\n", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
         ExFreePoolWithTag(IndexRecord, TAG_NTFS);
         ReleaseAttributeContext(IndexRootCtx);
         ExFreeToNPagedLookasideList(&Vcb->FileRecLookasideList, MftRecord);
@@ -4263,8 +4262,7 @@ NtfsFindMftRecord(PDEVICE_EXTENSION Vcb,
     if (IndexRoot->SizeOfEntry != Vcb->NtfsInfo.BytesPerIndexRecord)
     {
         /* IndexRecord was sized from the boot sector; a larger on-disk block size would overflow it (F24b). */
-        DPRINT1("Index block size %lu does not match the volume (%lu)
-", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
+        DPRINT1("Index block size %lu does not match the volume (%lu)\n", IndexRoot->SizeOfEntry, Vcb->NtfsInfo.BytesPerIndexRecord);
         ReleaseAttributeContext(IndexRootCtx);
         ExFreePoolWithTag(IndexRecord, TAG_NTFS);
         ExFreeToNPagedLookasideList(&Vcb->FileRecLookasideList, MftRecord);

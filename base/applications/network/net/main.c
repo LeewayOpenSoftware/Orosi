@@ -321,7 +321,8 @@ done:
 /*
  * Open a service by its key name, falling back to its display name
  * ("net start server" names the display name of LanmanServer).
- * On failure returns NULL and leaves the error of the key-name attempt.
+ * On failure returns NULL; the error is that of the display-name attempt when the name
+ * resolved, otherwise that of the key-name attempt.
  */
 SC_HANDLE
 OpenServiceByAnyName(
@@ -342,9 +343,12 @@ OpenServiceByAnyName(
     if (dwError == ERROR_SERVICE_DOES_NOT_EXIST &&
         GetServiceKeyNameW(hManager, lpName, szKeyName, &cchKeyName))
     {
+        /* The name resolved: report the error of the second attempt (e.g. access denied). */
         hService = OpenServiceW(hManager, szKeyName, dwDesiredAccess);
         if (hService != NULL)
             return hService;
+
+        return NULL;
     }
 
     SetLastError(dwError);

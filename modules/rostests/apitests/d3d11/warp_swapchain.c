@@ -9,6 +9,7 @@
 #include <d3d11.h>
 #include <dxgi1_2.h>
 #include <stdio.h>
+#include <string.h>
 #include <wine/test.h>
 
 static const DXGI_FORMAT Formats[] =
@@ -47,6 +48,45 @@ static void test_two_device_memory(void)
             (unsigned long)(after_warp / 1024), (long)((long)after_warp - (long)after_hw) / 1024);
     if (warp) ID3D11Device_Release(warp);
     if (hw) ID3D11Device_Release(hw);
+}
+
+/* Does this GL stack offer any sRGB-capable window pixel format (needed for FRAMEBUFFER_SRGB on present)? */
+static void test_wgl_srgb_formats(void)
+{
+    typedef HGLRC (WINAPI *create_t)(HDC);
+    typedef BOOL (WINAPI *current_t)(HDC, HGLRC);
+    typedef BOOL (WINAPI *delete_t)(HGLRC);
+    typedef PROC (WINAPI *getproc_t)(LPCSTR);
+    typedef BOOL (WINAPI *attribiv_t)(HDC, int, int, UINT, const int *, int *);
+    typedef const char *(WINAPI *ext_t)(HDC);
+    HMODULE gl = LoadLibraryA("opengl32.dll");
+    PIXELFORMATDESCRIPTOR pfd = {sizeof(pfd), 1, PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER,
+            PFD_TYPE_RGBA, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 8, 0, PFD_MAIN_PLANE};
+    HWND window = CreateWindowA("static", "srgbprobe", WS_OVERLAPPED, 0, 0, 64, 64, NULL, NULL, NULL, NULL);
+    HDC dc = GetDC(window);
+    int fmt = ChoosePixelFormat(dc, &pfd), n = 0, i, capable = 0, capable_db = 0, cattr = 0x20a9, cnt_attr = 0x2000;
+    create_t create; current_t current; delete_t del; getproc_t getproc; attribiv_t attribiv; ext_t ext;
+    HGLRC rc;
+
+    if (!gl || !fmt || !SetPixelFormat(dc, fmt, &pfd)) { printf("SRGBPROBE: no GL/pixel format (gl=%p fmt=%d)\n", gl, fmt); goto done; }
+    create = (create_t)GetProcAddress(gl, "wglCreateContext"); current = (current_t)GetProcAddress(gl, "wglMakeCurrent");
+    del = (delete_t)GetProcAddress(gl, "wglDeleteContext"); getproc = (getproc_t)GetProcAddress(gl, "wglGetProcAddress");
+    rc = create(dc);
+    if (!rc || !current(dc, rc)) { printf("SRGBPROBE: no context\n"); goto done; }
+    attribiv = (attribiv_t)getproc("wglGetPixelFormatAttribivARB"); ext = (ext_t)getproc("wglGetExtensionsStringARB");
+    printf("SRGBPROBE: ext has framebuffer_sRGB: %d, attribiv=%p\n", ext && strstr(ext(dc), "framebuffer_sRGB") != NULL, attribiv);
+    if (attribiv && attribiv(dc, 0, 0, 1, &cnt_attr, &n))
+    {
+        for (i = 1; i <= n; ++i)
+        {
+            int v = 0, db = 0, da = 0x2011;
+            if (attribiv(dc, i, 0, 1, &cattr, &v) && v) { ++capable; if (attribiv(dc, i, 0, 1, &da, &db) && db) ++capable_db; }
+        }
+        printf("SRGBPROBE: %d pixel formats, %d sRGB-capable, %d of those double-buffered\n", n, capable, capable_db);
+    }
+    current(NULL, NULL); del(rc);
+done:
+    ReleaseDC(window, dc); DestroyWindow(window);
 }
 
 static void test_hardware_fp16_flip(void)
@@ -226,4 +266,5 @@ START_TEST(warp_swapchain)
     DestroyWindow(window);
     test_hardware_fp16_flip();
     test_two_device_memory();
+    test_wgl_srgb_formats();
 }

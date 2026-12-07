@@ -4249,6 +4249,15 @@ static void wined3d_adapter_init_fb_cfgs(struct wined3d_adapter_gl *adapter_gl, 
             cfg->auxBuffers = values[10];
             cfg->swap_method = values[11];
 
+#ifdef __REACTOS__
+            {
+                int srgb_attrib = WGL_FRAMEBUFFER_SRGB_CAPABLE_ARB, srgb_value = 0;
+
+                if (GL_EXTCALL(wglGetPixelFormatAttribivARB(dc, format_id, 0, 1, &srgb_attrib, &srgb_value)))
+                    cfg->srgb_capable = !!srgb_value;
+            }
+#endif
+
             cfg->numSamples = 0;
             /* Check multisample support. */
             if (gl_info->supported[ARB_MULTISAMPLE])

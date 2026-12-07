@@ -1704,6 +1704,11 @@ static int context_choose_pixel_format(const struct wined3d_device *device, HDC 
                 && cfg->greenSize == color_format->green_size
                 && cfg->blueSize == color_format->blue_size)
             value += 32;
+#ifdef __REACTOS__
+        /* An sRGB-capable window lets GL_FRAMEBUFFER_SRGB encode scRGB (FP16) back buffers on present. */
+        if (cfg->srgb_capable)
+            value += 64;
+#endif
 
         if (value > current_value)
         {

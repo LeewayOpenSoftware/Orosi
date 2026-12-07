@@ -202,9 +202,6 @@ START_TEST(warp_swapchain)
                     ReleaseDC(window, dc);
                     printf("WARP format %u effect %u: presented pixel %02x%02x%02x (R,G,B), clear was ff8000 (expect G %02x)\n", Formats[i], effects[e],
                             GetRValue(pixel), GetGValue(pixel), GetBValue(pixel), want_g);
-                    /* FP16 is not encoded yet on the GL present path (the window framebuffer is not
-                     * sRGB-capable); sRGB 8-bit formats are correct. Tracked as card gl-present-fp16-encode. */
-                    todo_if(Formats[i] == DXGI_FORMAT_R16G16B16A16_FLOAT)
                     ok(GetRValue(pixel) >= 0xfc && GetGValue(pixel) + 6 >= want_g && GetGValue(pixel) <= want_g + 6 && GetBValue(pixel) <= 0x04,
                             "format %u effect %u: presented pixel R=%#x G=%#x B=%#x, expected ff%02x00 (channels swapped or wrong encoding?).\n",
                             Formats[i], effects[e], GetRValue(pixel), GetGValue(pixel), GetBValue(pixel), want_g);

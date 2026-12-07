@@ -2079,6 +2079,7 @@ struct wined3d_pixel_format
     int auxBuffers;
     int numSamples;
     int swap_method;
+    BOOL srgb_capable;
 };
 
 enum wined3d_pci_vendor

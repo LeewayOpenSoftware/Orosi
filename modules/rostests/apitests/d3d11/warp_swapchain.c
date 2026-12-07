@@ -49,6 +49,38 @@ static void test_two_device_memory(void)
     if (hw) ID3D11Device_Release(hw);
 }
 
+/* Feature level matrix: every driver type with the default list, the full list and single requests. */
+static void test_feature_level_matrix(void)
+{
+    static const D3D_FEATURE_LEVEL full[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1,
+            D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_9_3, D3D_FEATURE_LEVEL_9_2, D3D_FEATURE_LEVEL_9_1};
+    static const struct { D3D_DRIVER_TYPE type; const char *name; } types[] =
+    {
+        {D3D_DRIVER_TYPE_HARDWARE, "HARDWARE"}, {D3D_DRIVER_TYPE_WARP, "WARP"},
+        {D3D_DRIVER_TYPE_REFERENCE, "REFERENCE"}, {D3D_DRIVER_TYPE_NULL, "NULL"},
+    };
+    unsigned int t, l;
+
+    for (t = 0; t < ARRAY_SIZE(types); ++t)
+    {
+        for (l = 0; l < 1 + 1 + 3; ++l)
+        {
+            const D3D_FEATURE_LEVEL *list = NULL;
+            UINT count = 0;
+            D3D_FEATURE_LEVEL level = 0;
+            ID3D11Device *device = NULL;
+            const char *what = "default";
+            HRESULT hr;
+
+            if (l == 1) { list = full; count = ARRAY_SIZE(full); what = "full(11_1..9_1)"; }
+            if (l >= 2) { list = &full[l - 2]; count = 1; what = l == 2 ? "only11_1" : l == 3 ? "only11_0" : "only10_1"; }
+            hr = D3D11CreateDevice(NULL, types[t].type, NULL, 0, list, count, D3D11_SDK_VERSION, &device, &level, NULL);
+            printf("FLMATRIX %s %s: hr=%#lx level=%#x\n", types[t].name, what, (unsigned long)hr, level);
+            if (device) ID3D11Device_Release(device);
+        }
+    }
+}
+
 static void test_hardware_fp16_flip(void)
 {
     HWND window = CreateWindowA("static", "hw fp16", WS_POPUP | WS_VISIBLE, 0, 0, 128, 128, NULL, NULL, NULL, NULL);
@@ -229,4 +261,5 @@ START_TEST(warp_swapchain)
     DestroyWindow(window);
     test_hardware_fp16_flip();
     test_two_device_memory();
+    test_feature_level_matrix();
 }

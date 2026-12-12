@@ -284,8 +284,8 @@ IntCompositionCornerRadius(_In_ PWND Wnd)
         case DWM_CORNER_ROUNDSMALL:
             return ClassicFrame ? 0 : DWM_CORNER_RADIUS_SMALL_96 * Dpi / 96;
         default:
-            if (Wnd->fnid == FNID_MENU) /* Windows 11: popup menus are rounded */
-                return DWM_CORNER_RADIUS_96 * Dpi / 96;
+            if (Wnd->fnid == FNID_MENU) /* Windows 11: popup menus use the small radius */
+                return DWM_CORNER_RADIUS_SMALL_96 * Dpi / 96;
             return (Wnd->style & WS_CAPTION) == WS_CAPTION && !ClassicFrame ?
                    DWM_CORNER_RADIUS_96 * Dpi / 96 : 0;
     }

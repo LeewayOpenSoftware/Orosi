@@ -80,14 +80,16 @@ BOOL fInEndMenu = FALSE;
 #define MENU_THEME_CHECK_MARGIN (3)
 #define MENU_THEME_CHECKBG_RIGHT (6)
 #define MENU_THEME_TEXT_LEFT (6)
-#define MENU_THEME_TEXT_RIGHT (20)
+#define MENU_THEME_TEXT_RIGHT (48)
 #define MENU_THEME_ITEM_MARGIN (1)
 #define MENU_THEME_SEPARATOR_HEIGHT (5)
 #define MENU_THEME_SUBMENU_RIGHT (7)
 #define MENU_THEME_SUBMENU_SIZE (9)
 #define MENU_THEME_BARITEM_MARGIN (7)
-/* Windows 11 classic popup menu, at 96 DPI */
-#define MENU_THEME_ITEM_HEIGHT (24)
+/* Windows 11 classic popup menu at 96 DPI, measured by API on Windows 11 26100
+   (hive/design-refs/context-menu/MEDIDAS-WIN11.md) */
+#define MENU_THEME_ITEM_HEIGHT (23)
+#define MENU_THEME_SEPARATOR_INSET (8)
 #define MENU_THEME_HOT_INSET_X (2)
 #define MENU_THEME_HOT_INSET_Y (1)
 #define MENU_THEME_HOT_ROUND (8)
@@ -2455,6 +2457,7 @@ typedef struct _MENU_PALETTE
     COLORREF Hot;
     COLORREF Line;
     COLORREF Border;
+    INT SeparatorInset;
 } MENU_PALETTE;
 
 /* Windows 11 classic popup menus are dark when the owner asked for dark
@@ -2479,17 +2482,30 @@ static VOID FASTCALL MENU_GetPalette(PMENU Menu, MENU_PALETTE *Pal)
 {
     if (MENU_OwnerIsDark(Menu))
     {
-        Pal->Back = RGB(0x2B, 0x2B, 0x2B);
-        Pal->Text = RGB(0xFF, 0xFF, 0xFF);
-        Pal->Gray = RGB(0x78, 0x78, 0x78);
-        Pal->Hot = RGB(0x3D, 0x3D, 0x3D);
-        Pal->Line = RGB(0x3E, 0x3E, 0x3E);
-        Pal->Border = RGB(0x3E, 0x3E, 0x3E);
+        /* Windows 11 dark: separators run from border to border */
+        Pal->Back = RGB(44, 44, 44);
+        Pal->Text = RGB(255, 255, 255);
+        Pal->Gray = RGB(120, 120, 120);
+        Pal->Hot = RGB(61, 61, 61);
+        Pal->Line = RGB(62, 62, 62);
+        Pal->Border = RGB(62, 62, 62);
+        Pal->SeparatorInset = 0;
         return;
     }
     Pal->Back = IntGetSysColor(COLOR_MENU);
     Pal->Text = IntGetSysColor(COLOR_MENUTEXT);
     Pal->Gray = IntGetSysColor(COLOR_GRAYTEXT);
+    Pal->SeparatorInset = MENU_Scale(MENU_THEME_SEPARATOR_INSET);
+    if (Pal->Back == RGB(240, 240, 240) && Pal->Text == RGB(0, 0, 0))
+    {
+        /* the default scheme: Windows 11 light menu colors */
+        Pal->Back = RGB(249, 249, 249);
+        Pal->Hot = RGB(240, 240, 240);
+        Pal->Line = RGB(215, 215, 215);
+        Pal->Border = RGB(229, 229, 229);
+        return;
+    }
+    /* any other scheme (high contrast included) keeps its own colors */
     Pal->Hot = MENU_MixColor(Pal->Back, Pal->Text, 18);
     Pal->Line = MENU_MixColor(Pal->Back, Pal->Text, 27);
     Pal->Border = MENU_MixColor(Pal->Back, Pal->Text, 40);
@@ -2543,7 +2559,7 @@ static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc
     {
         INT y = prcItem->top + (cyItem - 1) / 2;
 
-        RECTL_vSetRect(&rc, prcItem->left, y, prcItem->right, y + 1);
+        RECTL_vSetRect(&rc, prcItem->left + pal.SeparatorInset, y, prcItem->right - pal.SeparatorInset, y + 1);
         MENU_FillColor(hdc, &rc, pal.Line);
         return;
     }

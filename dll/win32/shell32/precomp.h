@@ -94,6 +94,7 @@
 #include "CCopyMoveToMenu.h"
 #include "CCopyAsPathMenu.h"
 #include "CStartMenuPin.h"
+#include "CQuickAccessPin.h"
 #include "CEnumerableObjectCollection.h"
 #include "CDestinationList.h"
 #include "CAutomaticDestinations.h"

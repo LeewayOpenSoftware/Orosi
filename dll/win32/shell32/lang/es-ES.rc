@@ -1157,3 +1157,10 @@ BEGIN
     IDS_OPEN_POWERSHELL_WINDOW "Abrir la ventana de PowerShell aquí"
     IDS_POWERSHELL_SCRIPT_TYPE "Script de Windows PowerShell"
 END
+
+/* Verbos de Acceso rápido (MUIVerb @shell32.dll,-51601 / -51602, como en Windows) */
+STRINGTABLE
+BEGIN
+    51601 "Anclar a Acceso rápido"
+    51602 "Desanclar de Acceso rápido"
+END

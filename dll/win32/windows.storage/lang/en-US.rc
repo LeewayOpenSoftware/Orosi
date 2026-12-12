@@ -48,6 +48,4 @@ BEGIN
     IDS_PROGRAM_FILES_COMMON "Program Files\\Common Files"
     IDS_MAPNETWORKDRIVE "Map &network drive..."
     IDS_DISCONNECTNETWORKDRIVE "Dis&connect network drive..."
-    IDS_EJECT "E&ject"
-    IDS_DISCONNECT "Dis&connect"
 END

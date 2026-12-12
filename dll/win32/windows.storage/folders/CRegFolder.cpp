@@ -1039,11 +1039,18 @@ static HRESULT CALLBACK RegFolderContextMenuCallback(IShellFolder *psf, HWND hwn
     {
         QCMINFO *pqcminfo = (QCMINFO *)lParam;
         HMENU hpopup = CreatePopupMenu();
+        WCHAR szMap[100], szDisconnect[100];
 
-        _InsertMenuItemW(hpopup, 0, TRUE, IDC_REGITEM_MAPNETDRIVE, MFT_STRING,
-                         MAKEINTRESOURCEW(IDS_MAPNETWORKDRIVE), MFS_ENABLED);
-        _InsertMenuItemW(hpopup, 1, TRUE, IDC_REGITEM_DISCONNECTNETDRIVE, MFT_STRING,
-                         MAKEINTRESOURCEW(IDS_DISCONNECTNETWORKDRIVE), MFS_ENABLED);
+        /* _InsertMenuItemW lives in shell32 and would look the ids up in shell32's
+           resources; these strings are ours, so load them here and pass the text */
+        if (!LoadStringW(shell32_hInstance, IDS_MAPNETWORKDRIVE, szMap, _countof(szMap)) ||
+            !LoadStringW(shell32_hInstance, IDS_DISCONNECTNETWORKDRIVE, szDisconnect, _countof(szDisconnect)))
+        {
+            DestroyMenu(hpopup);
+            return S_OK;
+        }
+        _InsertMenuItemW(hpopup, 0, TRUE, IDC_REGITEM_MAPNETDRIVE, MFT_STRING, szMap, MFS_ENABLED);
+        _InsertMenuItemW(hpopup, 1, TRUE, IDC_REGITEM_DISCONNECTNETDRIVE, MFT_STRING, szDisconnect, MFS_ENABLED);
         pqcminfo->idCmdFirst = Shell_MergeMenus(pqcminfo->hmenu, hpopup, pqcminfo->indexMenu,
                                                 pqcminfo->idCmdFirst, pqcminfo->idCmdLast, MM_ADDSEPARATOR);
         DestroyMenu(hpopup);

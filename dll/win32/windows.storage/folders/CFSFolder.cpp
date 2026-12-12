@@ -9,6 +9,7 @@
  */
 
 #include <precomp.h>
+#include <ntstatus.h>
 
 WINE_DEFAULT_DEBUG_CHANNEL (shell);
 
@@ -1311,6 +1312,11 @@ HRESULT WINAPI CFSFolder::EnumObjects(
     else if (szSpec[0])
     {
         DWORD dwError = GetLastError();
+
+        /* A folder deleted while it is open stays as delete pending until the last handle closes;
+           on Windows 11 it is unlinked at once, so treat it as not found */
+        if (dwError == ERROR_ACCESS_DENIED && RtlGetLastNtStatus() == STATUS_DELETE_PENDING)
+            dwError = ERROR_PATH_NOT_FOUND;
 
         /* Windows 11: a folder that is gone fails with its error, or shows "Location is not available"
            and fails with ERROR_CANCELLED when there is a window to show it on */

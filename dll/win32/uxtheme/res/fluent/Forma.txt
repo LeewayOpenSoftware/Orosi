@@ -1,0 +1,6 @@
+The 30 cap_*.ico files are Orosi Forma art (Orosi original, Leeway Open Software),
+delivered by the owner in Orosi Forma\1-listos\08_iconos\pendientes_exe\uxtheme (LOTE-49, lista 63114781, Orosi Forma lote 6a). Glyph shapes derive from Microsoft Fluent UI System Icons (MIT, see LICENSE and SOURCE.txt).
+
+license    = "Forma (Licencia de arte Forma, basada en CC BY-SA 4.0 + condición de marca Orosi)"
+trademark  = "Orosi — Leeway Open Software (debe permanecer visible en derivados)"
+provenance = "Orosi original (Leeway Open Software)"

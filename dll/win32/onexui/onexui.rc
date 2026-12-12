@@ -1,0 +1,49 @@
+/*
+ * PROJECT:     Orosi onexui.dll resources
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     Orosi Forma resources for onexui.dll
+ * COPYRIGHT:   Copyright 2026 Leeway Open Software
+ */
+
+#include <windef.h>
+#include <winuser.h>
+
+#include "resource.h"
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "Onexui Resources"
+#define REACTOS_STR_INTERNAL_NAME     "onexui"
+#define REACTOS_STR_ORIGINAL_FILENAME "onexui.dll"
+#include <reactos/version.rc>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDB_11114 BITMAP "res/11114.bmp"
+IDB_11119 BITMAP "res/11119.bmp"
+IDB_11120 BITMAP "res/11120.bmp"
+IDB_11121 BITMAP "res/11121.bmp"
+IDB_11122 BITMAP "res/11122.bmp"
+IDB_11123 BITMAP "res/11123.bmp"
+IDB_11124 BITMAP "res/11124.bmp"
+IDB_11125 BITMAP "res/11125.bmp"
+IDB_11126 BITMAP "res/11126.bmp"
+IDB_11127 BITMAP "res/11127.bmp"
+IDB_11128 BITMAP "res/11128.bmp"
+IDB_11129 BITMAP "res/11129.bmp"
+IDB_11130 BITMAP "res/11130.bmp"
+IDB_11131 BITMAP "res/11131.bmp"
+IDB_11132 BITMAP "res/11132.bmp"
+IDB_11133 BITMAP "res/11133.bmp"
+IDIMG_11250 IMAGE "res/11250.jpg"
+IDIMG_11251 IMAGE "res/11251.jpg"
+IDIMG_11252 IMAGE "res/11252.jpg"
+IDIMG_11253 IMAGE "res/11253.jpg"
+IDIMG_11254 IMAGE "res/11254.jpg"
+IDIMG_11255 IMAGE "res/11255.jpg"
+IDIMG_11256 IMAGE "res/11256.jpg"
+IDIMG_11257 IMAGE "res/11257.jpg"
+IDIMG_11258 IMAGE "res/11258.jpg"
+IDIMG_11259 IMAGE "res/11259.jpg"
+IDIMG_11260 IMAGE "res/11260.jpg"
+IDIMG_11261 IMAGE "res/11261.jpg"
+IDIMG_11262 IMAGE "res/11262.jpg"

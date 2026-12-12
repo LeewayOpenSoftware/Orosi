@@ -11,16 +11,4 @@ HKCR
 			}
 		}
 	}
-	NoRemove AllFilesystemObjects
-	{
-		NoRemove shellex
-		{
-			NoRemove ContextMenuHandlers
-			{
-				ForceRemove MoveTo = s '{C2FBB631-2971-11D1-A18C-00C04FD75D13}'
-				{
-				}
-			}
-		}
-	}
 }

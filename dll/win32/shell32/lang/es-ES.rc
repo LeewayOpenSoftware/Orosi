@@ -77,7 +77,7 @@ BEGIN
         MENUITEM "&Copiar", IDM_COPY
         MENUITEM "Pegar", IDM_INSERT
         MENUITEM SEPARATOR
-        MENUITEM "C&rear acceso directo", IDM_CREATELINK
+        MENUITEM "Crear &acceso directo", IDM_CREATELINK
         MENUITEM "&Eliminar", IDM_DELETE
         MENUITEM "Re&nombrar", IDM_RENAME
         MENUITEM SEPARATOR
@@ -186,15 +186,15 @@ BEGIN
     LISTBOX IDC_ABOUT_AUTHORS_LISTBOX, 0, 11, 165, 75
 END
 
-IDD_RUN DIALOGEX 0, 0, 227, 95
-STYLE DS_SHELLFONT | DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+IDD_RUN DIALOGEX 0, 0, 227, 93
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
 CAPTION "Ejecutar"
-FONT 8, "MS Shell Dlg"
+FONT 9, "Segoe UI", 400, 0, 0x0
 BEGIN
-    ICON "", IDC_RUNDLG_ICON, 7, 11, 18, 20, WS_VISIBLE
-    LTEXT "Escriba el nombre de un programa, carpeta, documento o recurso de Internet y Orosi lo abrirá para usted.", 12289, 36, 11, 185, 24
+    ICON "", IDC_RUNDLG_ICON, 7, 11, 18, 17, WS_VISIBLE
+    LTEXT "Escriba el nombre del programa, carpeta, documento o recurso de Internet que desea abrir con Orosi.", 12289, 36, 11, 182, 22
     LTEXT "&Abrir:", 12305, 7, 39, 24, 10
-    CONTROL "", IDC_RUNDLG_EDITPATH, "COMBOBOX", WS_TABSTOP | WS_GROUP | WS_VSCROLL | WS_VISIBLE | CBS_AUTOHSCROLL | CBS_DROPDOWN, 36, 37, 184, 100
+    CONTROL "", IDC_RUNDLG_EDITPATH, "COMBOBOX", WS_TABSTOP | WS_GROUP | WS_VSCROLL | WS_VISIBLE | CBS_AUTOHSCROLL | CBS_DROPDOWN, 36, 37, 183, 100
     DEFPUSHBUTTON "Aceptar", IDOK, 62, 70, 50, 14
     PUSHBUTTON "Cancelar", IDCANCEL, 116, 70, 50, 14
     PUSHBUTTON "&Examinar...", 12288, 170, 70, 50, 14
@@ -778,7 +778,7 @@ BEGIN
     IDS_VIEW_DETAILS "&Detalles"
     IDS_SELECT "Seleccionar"
     IDS_OPEN "Abrir"
-    IDS_CREATELINK "C&rear acceso directo"
+    IDS_CREATELINK "Crear &acceso directo"
     IDS_COPY "&Copiar"
     IDS_DELETE "&Eliminar"
     IDS_PROPERTIES "&Propiedades"
@@ -791,7 +791,7 @@ BEGIN
     IDS_DISCONNECT "Desconectar"
     IDS_OPENFILELOCATION "Abrir &ubicación del archivo"
     IDS_SENDTO_MENU "E&nviar a"
-    IDS_COPYASPATHMENU "Copy as path"
+    IDS_COPYASPATHMENU "Copiar como ruta de acce&so"
 
     IDS_MOVEERRORTITLE "Error moviendo Archivo o Carpeta"
     IDS_COPYERRORTITLE "Error copiando Archivo o Carpeta"

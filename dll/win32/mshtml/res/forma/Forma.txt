@@ -1,0 +1,6 @@
+Orosi Forma art (Orosi original, Leeway Open Software) delivered by the owner for mshtml.dll
+(Orosi Forma\1-listos\mshtml.dll-deberia, LOTE-56, lista 63114781, Orosi Forma lote 6a).
+
+license    = "Forma (Licencia de arte Forma, basada en CC BY-SA 4.0 + condición de marca Orosi)"
+trademark  = "Orosi — Leeway Open Software (debe permanecer visible en derivados)"
+provenance = "Orosi original (Leeway Open Software)"

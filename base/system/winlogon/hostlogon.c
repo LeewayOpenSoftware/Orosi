@@ -155,13 +155,12 @@ WlHlCopyString(
     Dest[Count] = UNICODE_NULL;
 }
 
-/* msgina lsa.c MyLogonUser: lsasrv adds no logon SID itself and AllowAccessOnSession needs one. */
+/* msgina lsa.c MyLogonUser: AllowAccessOnSession needs a logon SID; LOCAL comes from the LSA. */
 static PTOKEN_GROUPS
 WlHlBuildLogonGroups(VOID)
 {
     SID_IDENTIFIER_AUTHORITY NtAuthority = { SECURITY_NT_AUTHORITY };
-    SID_IDENTIFIER_AUTHORITY LocalAuthority = { SECURITY_LOCAL_SID_AUTHORITY };
-    PSID LogonSid = NULL, LocalSid = NULL;
+    PSID LogonSid = NULL;
     PTOKEN_GROUPS Groups = NULL;
     PSID_AND_ATTRIBUTES Entry;
     LUID LogonLuid;
@@ -169,19 +168,15 @@ WlHlBuildLogonGroups(VOID)
     AllocateLocallyUniqueId(&LogonLuid);
     if (!AllocateAndInitializeSid(&NtAuthority, SECURITY_LOGON_IDS_RID_COUNT, SECURITY_LOGON_IDS_RID,
                                   LogonLuid.HighPart, LogonLuid.LowPart, 0, 0, 0, 0, 0, &LogonSid) ||
-        !AllocateAndInitializeSid(&LocalAuthority, 1, SECURITY_LOCAL_RID, 0, 0, 0, 0, 0, 0, 0, &LocalSid) ||
-        (Groups = LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, FIELD_OFFSET(TOKEN_GROUPS, Groups[2]))) == NULL)
+        (Groups = LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(TOKEN_GROUPS))) == NULL)
     {
         if (LogonSid) FreeSid(LogonSid);
-        if (LocalSid) FreeSid(LocalSid);
         return NULL;
     }
-    Groups->GroupCount = 2;
-    Entry = Groups->Groups;             /* the block holds two entries; the type declares one */
+    Groups->GroupCount = 1;
+    Entry = Groups->Groups;
     Entry[0].Sid = LogonSid;
     Entry[0].Attributes = SE_GROUP_MANDATORY | SE_GROUP_ENABLED | SE_GROUP_ENABLED_BY_DEFAULT | SE_GROUP_LOGON_ID;
-    Entry[1].Sid = LocalSid;
-    Entry[1].Attributes = SE_GROUP_MANDATORY | SE_GROUP_ENABLED | SE_GROUP_ENABLED_BY_DEFAULT;
     return Groups;
 }
 
@@ -195,7 +190,6 @@ WlHlFreeLogonGroups(
         return;
     Entry = Groups->Groups;
     FreeSid(Entry[0].Sid);
-    FreeSid(Entry[1].Sid);
     LocalFree(Groups);
 }
 

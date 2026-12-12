@@ -542,6 +542,12 @@ protected:
                 }
                 break;
             }
+            case WM_CTLCOLORSCROLLBAR:
+                /* A scroll bar control fills its track with this brush (Windows model); the
+                   default one is the classic light COLOR_SCROLLBAR, so give it the page */
+                if ((HWND)lParam == m_ScrollBar)
+                    return (LRESULT)PageBrush();
+                break;
             case WM_CTLCOLORSTATIC:
                 if ((HWND)lParam == m_Crumbs)
                 {

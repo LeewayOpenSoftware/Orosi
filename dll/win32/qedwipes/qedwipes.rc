@@ -1,0 +1,25 @@
+/*
+ * PROJECT:     Orosi qedwipes.dll resources
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     Orosi Forma resources for qedwipes.dll
+ * COPYRIGHT:   Copyright 2026 Leeway Open Software
+ */
+
+#include <windef.h>
+#include <winuser.h>
+
+#include "resource.h"
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "Qedwipes Resources"
+#define REACTOS_STR_INTERNAL_NAME     "qedwipes"
+#define REACTOS_STR_ORIGINAL_FILENAME "qedwipes.dll"
+#include <reactos/version.rc>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+MASK1 BINARY "res/MASK1.jpg"
+MASK2 BINARY "res/MASK2.jpg"
+MASK21 BINARY "res/MASK21.jpg"
+MASK3 BINARY "res/MASK3.jpg"
+MASK41 BINARY "res/MASK41.jpg"

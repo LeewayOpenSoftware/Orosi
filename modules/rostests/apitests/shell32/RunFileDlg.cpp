@@ -102,6 +102,58 @@ static void TestDialog(HWND hwndDlg, HWND hwndOwner)
     ok(SendMessageW(hwndDlg, WM_GETICON, ICON_BIG, 0) == 0, "the dialog has a big icon\n");
 }
 
+static BOOL SameColor(COLORREF a, COLORREF b)
+{
+    return abs(GetRValue(a) - GetRValue(b)) <= 2 && abs(GetGValue(a) - GetGValue(b)) <= 2 &&
+           abs(GetBValue(a) - GetBValue(b)) <= 2;
+}
+
+/* Windows 11 at 96 DPI: a 227 x 93 unit client area, the description wrapped on two lines
+   in a 182 x 22 unit static, white above 60 units and the button band below. */
+static void TestLayout(HWND hwndDlg)
+{
+    RECT rcClient, rcUnits = { 0, 0, 227, 93 }, rcBand = { 0, 60, 0, 0 }, rcDesc, rcCalc;
+    HWND hwndDesc = GetDlgItem(hwndDlg, 12289);
+    WCHAR szDesc[256];
+    HDC hdc;
+    HFONT hOldFont;
+    COLORREF crTop, crBand;
+    TEXTMETRICW tm;
+
+    GetClientRect(hwndDlg, &rcClient);
+    MapDialogRect(hwndDlg, &rcUnits);
+    MapDialogRect(hwndDlg, &rcBand);
+    ok(abs(rcClient.right - rcUnits.right) <= 2 && abs(rcClient.bottom - rcUnits.bottom) <= 2,
+       "client %ldx%ld, expected %ldx%ld\n", rcClient.right, rcClient.bottom, rcUnits.right, rcUnits.bottom);
+
+    ok(hwndDesc != NULL, "no description static\n");
+    if (!hwndDesc)
+        return;
+    GetClientRect(hwndDesc, &rcDesc);
+    GetWindowTextW(hwndDesc, szDesc, _countof(szDesc));
+    hdc = GetDC(hwndDesc);
+    hOldFont = (HFONT)SelectObject(hdc, (HFONT)SendMessageW(hwndDesc, WM_GETFONT, 0, 0));
+    GetTextMetricsW(hdc, &tm);
+    rcCalc = rcDesc;
+    DrawTextW(hdc, szDesc, -1, &rcCalc, DT_WORDBREAK | DT_CALCRECT);
+    SelectObject(hdc, hOldFont);
+    ReleaseDC(hwndDesc, hdc);
+    ok(rcCalc.bottom == 2 * tm.tmHeight, "description takes %ld pixels, expected two lines of %ld\n",
+       rcCalc.bottom, tm.tmHeight);
+    ok(rcDesc.bottom >= rcCalc.bottom, "description static %ld pixels high, text needs %ld\n",
+       rcDesc.bottom, rcCalc.bottom);
+
+    RedrawWindow(hwndDlg, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+    hdc = GetDC(hwndDlg);
+    crTop = GetPixel(hdc, 2, rcBand.top - 2);
+    crBand = GetPixel(hdc, 2, rcBand.top + 2);
+    ReleaseDC(hwndDlg, hdc);
+    ok(SameColor(crTop, GetSysColor(COLOR_WINDOW)), "content color 0x%06lx, expected 0x%06lx\n", crTop,
+       GetSysColor(COLOR_WINDOW));
+    ok(SameColor(crBand, GetSysColor(COLOR_3DFACE)), "band color 0x%06lx, expected 0x%06lx\n", crBand,
+       GetSysColor(COLOR_3DFACE));
+}
+
 START_TEST(RunFileDlg)
 {
     WNDCLASSW wc = { 0 };
@@ -144,6 +196,7 @@ START_TEST(RunFileDlg)
         if (hwndDlg)
         {
             TestDialog(hwndDlg, hwndOwner);
+            TestLayout(hwndDlg);
             PostMessageW(hwndDlg, WM_COMMAND, IDCANCEL, 0);
         }
         while (MsgWaitForMultipleObjects(1, &hThread, FALSE, 5000, QS_ALLINPUT) == WAIT_OBJECT_0 + 1)

@@ -42,13 +42,13 @@ add_rc_deps(explorer.rc ${explorer_rc_deps}
     ${REACTOS_SOURCE_DIR}/media/graphics/start-button/default.png
     ${REACTOS_SOURCE_DIR}/media/graphics/start-button/hover.png
     ${REACTOS_SOURCE_DIR}/media/graphics/start-button/pressed.png
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_1.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_2.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_3.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_4.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_x.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wifi_warn.ico
-    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/tray/wired.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/122.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/123.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/124.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/125.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/126.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/127.ico
+    ${REACTOS_SOURCE_DIR}/dll/shellext/netshell/res/120.ico
     ${REACTOS_SOURCE_DIR}/dll/shellext/stobject/resources/tray/speaker_0.ico
     ${REACTOS_SOURCE_DIR}/dll/shellext/stobject/resources/tray/speaker_1.ico
     ${REACTOS_SOURCE_DIR}/dll/shellext/stobject/resources/tray/speaker_2.ico

@@ -897,12 +897,10 @@ STDMETHODIMP CZipFolder::QueryContextMenu(HMENU hmenu, UINT indexMenu, UINT idCm
     if (!(uFlags & CMF_DEFAULTONLY))
     {
         CStringW menuText(MAKEINTRESOURCEW(IDS_MENUITEM));
-        CStringW menuHereText(MAKEINTRESOURCEW(IDS_MENUITEM_HERE));
 
         if (indexMenu)
             InsertMenuW(hmenu, indexMenu++, MF_BYPOSITION | MF_SEPARATOR, 0, NULL);
-        InsertMenuW(hmenu, indexMenu++, MF_BYPOSITION | MF_STRING, idCmd++, menuText); // Command 0
-        InsertMenuW(hmenu, indexMenu++, MF_BYPOSITION | MF_STRING, idCmd++, menuHereText);
+        InsertMenuW(hmenu, indexMenu++, MF_BYPOSITION | MF_STRING, idCmd++, menuText); // Command 0 (Extract All, as Windows)
     }
 
     return MAKE_HRESULT(SEVERITY_SUCCESS, FACILITY_NULL, idCmd - idCmdFirst);

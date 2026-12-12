@@ -68,7 +68,7 @@ BEGIN
         MENUITEM "&Copy", IDM_COPY
         MENUITEM "Paste", IDM_INSERT //FIXME: accel is missing, check the comment in "context menus" comment-section on how to proceed
         MENUITEM SEPARATOR
-        MENUITEM "Create &Link", IDM_CREATELINK
+        MENUITEM "Create &shortcut", IDM_CREATELINK
         MENUITEM "&Delete", IDM_DELETE
         MENUITEM "&Rename", IDM_RENAME //FIXME: accel is wrong, check the comment in "context menus" comment-section on how to proceed
         MENUITEM SEPARATOR
@@ -177,18 +177,18 @@ BEGIN
     LISTBOX IDC_ABOUT_AUTHORS_LISTBOX, 0, 11, 165, 75
 END
 
-IDD_RUN DIALOGEX 0, 0, 227, 95
-STYLE DS_SHELLFONT | DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+IDD_RUN DIALOGEX 0, 0, 227, 93
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
 CAPTION "Run"
-FONT 8, "MS Shell Dlg"
+FONT 9, "Segoe UI", 400, 0, 0x0
 BEGIN
-    ICON "", IDC_RUNDLG_ICON, 7, 11, 18, 20, WS_VISIBLE
-    LTEXT "Type the name of a program, folder, document, or Internet resource, and Orosi will open it for you.", 12289, 36, 11, 185, 18
+    ICON "", IDC_RUNDLG_ICON, 7, 11, 18, 17, WS_VISIBLE
+    LTEXT "Type the name of a program, folder, document, or Internet resource, and Orosi will open it for you.", 12289, 36, 11, 182, 22
     LTEXT "&Open:", 12305, 7, 39, 24, 10
-    CONTROL "", IDC_RUNDLG_EDITPATH, "COMBOBOX", WS_TABSTOP | WS_GROUP | WS_VSCROLL | WS_VISIBLE | CBS_AUTOHSCROLL | CBS_DROPDOWN, 36, 37, 184, 100
-    DEFPUSHBUTTON "OK", IDOK, 36, 70, 59, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 98, 70, 59, 14
-    PUSHBUTTON "&Browse...", 12288, 160, 70, 59, 14
+    CONTROL "", IDC_RUNDLG_EDITPATH, "COMBOBOX", WS_TABSTOP | WS_GROUP | WS_VSCROLL | WS_VISIBLE | CBS_AUTOHSCROLL | CBS_DROPDOWN, 36, 37, 183, 100
+    DEFPUSHBUTTON "OK", IDOK, 62, 70, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 116, 70, 50, 14
+    PUSHBUTTON "&Browse...", 12288, 170, 70, 50, 14
 END
 
 IDD_SHORTCUT_PROPERTIES DIALOGEX 0, 0, 235, 215
@@ -775,7 +775,7 @@ BEGIN
     IDS_VIEW_DETAILS "&Details"
     IDS_SELECT "Select"
     IDS_OPEN "Open"
-    IDS_CREATELINK "Create &Link"
+    IDS_CREATELINK "Create &shortcut"
     IDS_COPY "&Copy"
     IDS_DELETE "Delete"
     IDS_PROPERTIES "Properties" //FIXME: 3rd: must be changed to &R for all en-US,en-gb,ja-JP,ko-KO,3xChinese (and yet undecided langs). In-sync with IDM_PROPERTIES. This will free &P for 4th step for &Paste
@@ -787,7 +787,7 @@ BEGIN
     IDS_EJECT "Eject"
     IDS_DISCONNECT "Disconnect"
     IDS_OPENFILELOCATION "Open f&ile location"
-    IDS_SENDTO_MENU "Se&nd To"
+    IDS_SENDTO_MENU "Se&nd to"
     IDS_COPYASPATHMENU "Copy as path"
 
     IDS_MOVEERRORTITLE "Error Moving File or Folder"
@@ -902,7 +902,7 @@ BEGIN
     IDS_FS_UNKNOWN "Unknown"
 
     /* Open With */
-    IDS_OPEN_WITH "Open With"
+    IDS_OPEN_WITH "Open with"
     IDS_OPEN_WITH_CHOOSE "Choose Program..."
     IDS_OPEN_WITH_RECOMMENDED "Recommended Programs:"
     IDS_OPEN_WITH_OTHER "Other Programs:"

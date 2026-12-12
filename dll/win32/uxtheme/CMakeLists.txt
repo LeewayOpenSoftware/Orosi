@@ -54,7 +54,7 @@ if(UXTHEME_V4)
         msstyles_v4.h)
 endif()
 
-file(GLOB uxtheme_rc_deps ${CMAKE_CURRENT_SOURCE_DIR}/lang/*.rc)
+file(GLOB uxtheme_rc_deps ${CMAKE_CURRENT_SOURCE_DIR}/lang/*.rc ${CMAKE_CURRENT_SOURCE_DIR}/res/fluent/*.ico)
 add_rc_deps(uxtheme.rc ${uxtheme_rc_deps})
 
 add_library(uxtheme MODULE

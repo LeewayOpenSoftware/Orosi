@@ -33,10 +33,30 @@ NotifyCompositor()
         SendMessageTimeoutW(compositor, WM_SETTINGCHANGE, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, &reply);
 }
 
-static void
-SetDarkMode(bool dark)
+/* Custom was picked while both modes were still equal: keep showing the two mode rows */
+static bool CustomModeChosen;
+
+static bool
+SystemModeDark()
 {
-    DwmSettingsWriteColorScheme(dark ? DWM_COLOR_SCHEME_DARK : DWM_COLOR_SCHEME_LIGHT);
+    return DwmSettingsReadColorScheme() == DWM_COLOR_SCHEME_DARK;
+}
+
+static bool
+AppsModeDark()
+{
+    return DwmSettingsReadAppsColorScheme() == DWM_COLOR_SCHEME_DARK;
+}
+
+/* As on Windows: SystemUsesLightTheme drives the shell (taskbar, Start, notification area) and
+   AppsUseLightTheme the app windows; Light and Dark set both, Custom sets them apart */
+static void
+SetModes(bool systemDark, bool appsDark)
+{
+    DwmSettingsSetDword(REACTOS_PERSONALIZE_KEY, L"AppsUseLightTheme", !appsDark);
+    DwmSettingsSetDword(REACTOS_PERSONALIZE_KEY, L"SystemUsesLightTheme", !systemDark);
+    DwmSettingsSetDword(REACTOS_DWM_SETTINGS_KEY, REACTOS_DWM_COLOR_SCHEME,
+                        systemDark ? DWM_COLOR_SCHEME_DARK : DWM_COLOR_SCHEME_LIGHT);
     BroadcastSetting(L"ImmersiveColorSet");
     BroadcastSetting(REACTOS_DWM_SETTINGS_KEY);
 }
@@ -59,15 +79,37 @@ BuildPersonalization(PageBuilder &page)
 {
     std::vector<std::wstring> modes;
     DWORD effects = DWM_EFFECT_ALL;
-    bool dark = DwmSettingsReadColorScheme() == DWM_COLOR_SCHEME_DARK;
+    bool systemDark = SystemModeDark(), appsDark = AppsModeDark();
+    bool custom = CustomModeChosen || systemDark != appsDark;
+    SettingsHost *host = page.Host;
 
     if (!page.Indexing)
         DwmSettingsRead(&effects);
     modes.push_back(Str(IDS_LIGHT));
     modes.push_back(Str(IDS_DARK));
     page.Group(Str(IDS_APPEARANCE));
-    page.Choice(Str(IDS_MODE), Str(IDS_MODE_DESC), L"dark_theme_20_regular", modes, dark ? 1 : 0,
-                [](int index) { SetDarkMode(index == 1); }).Keywords = Str(IDS_MODE_KEYWORDS);
+    {
+        std::vector<std::wstring> choices = modes;
+
+        choices.push_back(Str(IDS_MODE_CUSTOM));
+        page.Choice(Str(IDS_MODE), Str(IDS_MODE_DESC), L"dark_theme_20_regular", choices,
+                    custom ? 2 : appsDark ? 1 : 0,
+                    [host](int index)
+                    {
+                        CustomModeChosen = index == 2;
+                        if (index == 2)
+                            host->SetTimerRefresh(1);
+                        else
+                            SetModes(index == 1, index == 1);
+                    }).Keywords = Str(IDS_MODE_KEYWORDS);
+    }
+    if (custom)
+    {
+        page.Choice(Str(IDS_MODE_SYSTEM), Str(IDS_MODE_SYSTEM_DESC), L"dark_theme_20_regular", modes,
+                    systemDark ? 1 : 0, [](int index) { SetModes(index == 1, AppsModeDark()); });
+        page.Choice(Str(IDS_MODE_APPS), Str(IDS_MODE_APPS_DESC), L"dark_theme_20_regular", modes,
+                    appsDark ? 1 : 0, [](int index) { SetModes(SystemModeDark(), index == 1); });
+    }
     page.Toggle(Str(IDS_TRANSPARENCY), Str(IDS_TRANSPARENCY_DESC), L"window_apps_20_regular",
                 (effects & DWM_EFFECT_ACRYLIC) != 0, [](int on) { SetEffect(DWM_EFFECT_ACRYLIC, on != 0); });
 

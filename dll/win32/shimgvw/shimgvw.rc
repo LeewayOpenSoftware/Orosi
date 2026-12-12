@@ -17,6 +17,33 @@ IDI_APP_ICON ICON "res/main.ico"
 IDI_BMP_ICON ICON "res/bmp.ico"
 IDI_PNG_ICON ICON "res/png.ico"
 
+/* Orosi Forma lote 6a */
+IDB_PREV_PIC BITMAP "res/toolbar/prev.bmp"
+IDB_NEXT_PIC BITMAP "res/toolbar/next.bmp"
+IDB_BEST_FIT BITMAP "res/toolbar/best_fit.bmp"
+IDB_REAL_SIZE BITMAP "res/toolbar/real_size.bmp"
+IDB_SLIDE_SHOW BITMAP "res/toolbar/slide_show.bmp"
+IDB_ZOOM_IN BITMAP "res/toolbar/zoomp.bmp"
+IDB_ZOOM_OUT BITMAP "res/toolbar/zoomm.bmp"
+IDB_ROT_CLOCKW BITMAP "res/toolbar/rot1.bmp"
+IDB_ROT_COUNCW BITMAP "res/toolbar/rot2.bmp"
+IDB_ROT_CWSAVE BITMAP "res/toolbar/rot1save.bmp"
+IDB_ROT_CCWSAVE BITMAP "res/toolbar/rot2save.bmp"
+IDB_DELETE BITMAP "res/toolbar/delete.bmp"
+IDB_PRINT BITMAP "res/toolbar/print.bmp"
+IDB_SAVEAS BITMAP "res/toolbar/save.bmp"
+IDB_MODIFY BITMAP "res/toolbar/modify.bmp"
+IDB_HELP_TOC BITMAP "res/toolbar/help_toc.bmp"
+IDI_PILL_ZOOM ICON "res/pill/aur.viewer.zoom.ico"
+IDI_PILL_FIT ICON "res/pill/aur.viewer.fit.ico"
+IDI_PILL_PREV ICON "res/pill/aur.viewer.prev.ico"
+IDI_PILL_PLAY ICON "res/pill/aur.viewer.play.ico"
+IDI_PILL_NEXT ICON "res/pill/aur.viewer.next.ico"
+IDI_PILL_ROT_CCW ICON "res/pill/aur.viewer.rotate-ccw.ico"
+IDI_PILL_ROT_CW ICON "res/pill/aur.viewer.rotate-cw.ico"
+IDI_PILL_DELETE ICON "res/pill/aur.viewer.delete.ico"
+IDI_PILL_ACTUAL ICON "res/pill/aur.viewer.actual.ico"
+
 
 
 

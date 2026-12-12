@@ -311,5 +311,5 @@ EXIT\t\tCMD を終了\n\
     WCMD_NUMCOPIED, "%t%1!d! ファイルをコピーしました\n"
     WCMD_NOCOPYTOSELF, "ファイルを同じ場所にコピーすることはできません。\n"
     WCMD_DIRFILENOTFOUND, "ファイルが見つかりません\n"
-    WCMD_DIRECTORYOF, "Directory of %1\n\n"
+    WCMD_DIRECTORYOF, " Directory of %1\n\n"
 }

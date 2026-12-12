@@ -1154,3 +1154,10 @@ BEGIN
     IDS_OPEN_POWERSHELL_WINDOW "Open PowerShell window here"
     IDS_POWERSHELL_SCRIPT_TYPE "Windows PowerShell Script"
 END
+
+/* Quick access verbs (MUIVerb @shell32.dll,-51601 / -51602, as in Windows) */
+STRINGTABLE
+BEGIN
+    51601 "Pin to Quick access"
+    51602 "Unpin from Quick access"
+END

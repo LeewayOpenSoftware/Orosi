@@ -17,6 +17,7 @@
 #include <uxtheme.h>
 #include <strsafe.h>
 #include <propkey.h>
+#include <quickaccesspins.h>
 #include "cabinet_res.h"
 
 #ifndef IID_PPV_ARG
@@ -144,6 +145,7 @@ private:
     void LoadText(UINT id, LPWSTR buffer, int length);
     void CreateBands();
     void CreateNavigationPane();
+    void PopulateNavigationRoots();
     void SetNavigationBackground(COLORREF color);
     void SyncNavigationPane();
     BOOL NavigationShown() const;
@@ -227,7 +229,7 @@ private:
     HWND m_DetailsType;
     INameSpaceTreeControl *m_Navigation;
     HWND m_NavigationWindow;
-    IShellItem *m_NavigationRoots[8];
+    IShellItem *m_NavigationRoots[QUICKACCESS_MAX_PINS + 2]; // pinned Quick access folders, then the locations
     UINT m_NavigationRootCount;
     UINT m_PinnedCount;
     HICON m_PinIcon;

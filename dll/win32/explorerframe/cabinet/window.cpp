@@ -101,6 +101,7 @@ static HBRUSH PaneWindowBrush()
 #define WM_CABINET_FOCUSVIEW (WM_APP + 3)
 #define WM_CABINET_DETAILS_START (WM_APP + 4)
 #define WM_CABINET_DETAILS_READY (WM_APP + 5)
+#define WM_CABINET_QUICKACCESS (WM_APP + 6)
 #define IDT_CABINET_STATUS 1
 #define IDT_CABINET_SEARCH 2
 #define IDT_CABINET_SELECTION 3
@@ -2158,14 +2159,51 @@ CCabinetWindow::WatchFolder()
 }
 
 void
+CCabinetWindow::PopulateNavigationRoots()
+{
+    static const KNOWNFOLDERID *Locations[] = { &FOLDERID_ComputerFolder, &FOLDERID_NetworkFolder };
+    QuickAccess::EntryList *pins = (QuickAccess::EntryList *)HeapAlloc(GetProcessHeap(), 0, sizeof(*pins));
+
+    m_Navigation->RemoveAllRoots();
+    for (UINT i = 0; i < m_NavigationRootCount; i++)
+        m_NavigationRoots[i]->Release();
+    m_NavigationRootCount = 0;
+    /* Quick access: the user's pinned folders (per-user store; the six defaults until changed) */
+    if (pins)
+    {
+        QuickAccess::Load(pins);
+        for (UINT i = 0; i < pins->Count && m_NavigationRootCount < QUICKACCESS_MAX_PINS; i++)
+        {
+            IShellItem *item;
+            if (SUCCEEDED(QuickAccess::EntryToItem(pins->Entries[i], &item)))
+            {
+                if (SUCCEEDED(m_Navigation->AppendRoot(item, 0, NSTCRS_VISIBLE, NULL)))
+                    m_NavigationRoots[m_NavigationRootCount++] = item;
+                else
+                    item->Release();
+            }
+        }
+        HeapFree(GetProcessHeap(), 0, pins);
+    }
+    m_PinnedCount = m_NavigationRootCount;
+    for (UINT i = 0; i < _countof(Locations); i++)
+    {
+        IShellItem *item;
+        if (SUCCEEDED(SHGetKnownFolderItem(*Locations[i], KF_FLAG_DEFAULT, NULL, IID_PPV_ARG(IShellItem, &item))))
+        {
+            /* SHCONTF_NAVIGATION_ENUM: the folders enumerate what a navigation pane shows */
+            if (SUCCEEDED(m_Navigation->AppendRoot(item, SHCONTF_FOLDERS | SHCONTF_NAVIGATION_ENUM, NSTCRS_VISIBLE,
+                                                   NULL)))
+                m_NavigationRoots[m_NavigationRootCount++] = item;
+            else
+                item->Release();
+        }
+    }
+}
+
+void
 CCabinetWindow::CreateNavigationPane()
 {
-    static const KNOWNFOLDERID *QuickAccess[] =
-    {
-        &FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents, &FOLDERID_Pictures, &FOLDERID_Music,
-        &FOLDERID_Videos
-    };
-    static const KNOWNFOLDERID *Locations[] = { &FOLDERID_ComputerFolder, &FOLDERID_NetworkFolder };
     IUnknown *events = NULL;
     DWORD cookie = 0;
     IOleWindow *window = NULL;
@@ -2183,31 +2221,7 @@ CCabinetWindow::CreateNavigationPane()
         return;
     }
     m_Navigation->SetTheme(L"Explorer");
-    for (UINT i = 0; i < _countof(QuickAccess); i++)
-    {
-        IShellItem *item;
-        if (SUCCEEDED(SHGetKnownFolderItem(*QuickAccess[i], KF_FLAG_DEFAULT, NULL, IID_PPV_ARG(IShellItem, &item))))
-        {
-            if (SUCCEEDED(m_Navigation->AppendRoot(item, 0, NSTCRS_VISIBLE, NULL)))
-                m_NavigationRoots[m_NavigationRootCount++] = item;
-            else
-                item->Release();
-        }
-    }
-    m_PinnedCount = m_NavigationRootCount;
-    for (UINT i = 0; i < _countof(Locations); i++)
-    {
-        IShellItem *item;
-        if (SUCCEEDED(SHGetKnownFolderItem(*Locations[i], KF_FLAG_DEFAULT, NULL, IID_PPV_ARG(IShellItem, &item))))
-        {
-            /* SHCONTF_NAVIGATION_ENUM: the folders enumerate what a navigation pane shows */
-            if (SUCCEEDED(m_Navigation->AppendRoot(item, SHCONTF_FOLDERS | SHCONTF_NAVIGATION_ENUM, NSTCRS_VISIBLE,
-                                                   NULL)))
-                m_NavigationRoots[m_NavigationRootCount++] = item;
-            else
-                item->Release();
-        }
-    }
+    PopulateNavigationRoots();
     if (SUCCEEDED(CabinetNavigation_Create(this, &events)))
     {
         m_Navigation->TreeAdvise(events, &cookie);
@@ -4073,6 +4087,10 @@ CCabinetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_CABINET_FOCUSVIEW:
             FocusView();
             return 0;
+        case WM_CABINET_QUICKACCESS:
+            if (m_Navigation)
+                PopulateNavigationRoots();
+            return 0;
         case WM_CABINET_DETAILS_START:
             StartDetailsJob();
             return 0;
@@ -4165,6 +4183,10 @@ CCabinetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
                 ApplyCabinetDarkMode(m_hwnd, m_Status, m_DetailsList);
                 RefreshGlyphs();
             }
+            /* A folder was pinned to or unpinned from Quick access (quickaccesspins.h) */
+            /* Rebuilt later: the change may come from a verb invoked on one of the pane's own roots */
+            if (msg == WM_SETTINGCHANGE && lParam && !lstrcmpiW((LPCWSTR)lParam, QUICKACCESS_CHANGED) && m_Navigation)
+                PostMessageW(m_hwnd, WM_CABINET_QUICKACCESS, 0, 0);
             break;
         }
         case WM_CLOSE:

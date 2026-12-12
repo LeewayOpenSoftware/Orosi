@@ -53,6 +53,7 @@ list(APPEND SOURCE
     RegItemDisplayName.cpp
     RegItemParse.cpp
     RegenerateUserEnvironment.cpp
+    QuickAccessPin.cpp
     RunAsVerb.cpp
     SearchFolder.cpp
     SHAppBarMessage.cpp

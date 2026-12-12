@@ -1,0 +1,39 @@
+HKCR
+{
+	NoRemove CLSID
+	{
+		ForceRemove {B455F46E-E4AF-4035-B0A4-CF18D2F6F28E} = s 'Pin To Frequent Command'
+		{
+			InprocServer32 = s '%MODULE%'
+			{
+				val ThreadingModel = s 'Apartment'
+			}
+		}
+	}
+	NoRemove Folder
+	{
+		NoRemove shell
+		{
+			ForceRemove pintohome
+			{
+				val MUIVerb = s '@shell32.dll,-51601'
+				val CommandStateHandler = s '{B455F46E-E4AF-4035-B0A4-CF18D2F6F28E}'
+				val NeverDefault = s ''
+				command
+				{
+					val DelegateExecute = s '{B455F46E-E4AF-4035-B0A4-CF18D2F6F28E}'
+				}
+			}
+			ForceRemove unpinfromhome
+			{
+				val MUIVerb = s '@shell32.dll,-51602'
+				val CommandStateHandler = s '{B455F46E-E4AF-4035-B0A4-CF18D2F6F28E}'
+				val NeverDefault = s ''
+				command
+				{
+					val DelegateExecute = s '{B455F46E-E4AF-4035-B0A4-CF18D2F6F28E}'
+				}
+			}
+		}
+	}
+}

@@ -61,6 +61,12 @@ VOID
 PrintErrorMessage(
     DWORD dwError);
 
+SC_HANDLE
+OpenServiceByAnyName(
+    SC_HANDLE hManager,
+    LPCWSTR lpName,
+    DWORD dwDesiredAccess);
+
 VOID
 PrintNetMessage(
     DWORD dwMessage);

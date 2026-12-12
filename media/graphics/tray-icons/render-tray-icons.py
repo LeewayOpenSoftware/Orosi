@@ -468,22 +468,15 @@ def usb(c):
 
 
 NETSHELL = "dll/shellext/netshell/res/tray/"
+# Only the lock variants remain here: the plain, light, warn, x and wired tray icons are Orosi Forma
+# resources of netshell (res/<id>.ico, explorer borrows them) and are no longer rendered.
 STOBJECT = "dll/shellext/stobject/resources/tray/"
 
 ICONS = (
-    (NETSHELL + "wired.ico", Grid(wired())),
-    (NETSHELL + "wired_warn.ico", Grid(wired(badge_warn))),
-    (NETSHELL + "wired_x.ico", Grid(wired(badge_x))),
-    (NETSHELL + "wifi_1.ico", Grid(bars(5))),
-    (NETSHELL + "wifi_2.ico", Grid(bars(4))),
-    (NETSHELL + "wifi_3.ico", Grid(bars(2))),
-    (NETSHELL + "wifi_4.ico", Grid(bars(1))),
-    (NETSHELL + "wifi_warn.ico", Grid(bars(5, badge_warn))),
     (NETSHELL + "wifi_1_lock.ico", Grid(bars(5, badge_lock))),
     (NETSHELL + "wifi_2_lock.ico", Grid(bars(4, badge_lock))),
     (NETSHELL + "wifi_3_lock.ico", Grid(bars(2, badge_lock))),
     (NETSHELL + "wifi_4_lock.ico", Grid(bars(1, badge_lock))),
-    (NETSHELL + "wifi_x.ico", Grid(bars(0, badge_x))),
     (STOBJECT + "battery_0.ico", battery(0)),
     (STOBJECT + "battery_1.ico", battery(0.25)),
     (STOBJECT + "battery_2.ico", battery(0.5)),

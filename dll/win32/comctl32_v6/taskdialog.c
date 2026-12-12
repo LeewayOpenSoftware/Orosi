@@ -592,7 +592,7 @@ static void taskdialog_set_icon(struct taskdialog_info *dialog_info, INT element
 
     if (element == TDIE_ICON_MAIN)
     {
-        SendMessageW(dialog_info->hwnd, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)hicon);
+        /* Windows 11 shows no icon in the title bar of a task dialog */
         SendMessageW(dialog_info->main_icon, STM_SETICON, (WPARAM)hicon, 0);
     }
     else if (element == TDIE_ICON_FOOTER)

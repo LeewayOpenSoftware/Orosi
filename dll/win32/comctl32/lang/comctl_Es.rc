@@ -48,7 +48,7 @@ STRINGTABLE
     IDS_BUTTON_YES    "&Sí"
     IDS_BUTTON_NO     "&No"
     IDS_BUTTON_RETRY  "&Reintentar"
-    IDS_BUTTON_OK     "OK"
+    IDS_BUTTON_OK     "Aceptar"
     IDS_BUTTON_CANCEL "Cancelar"
     IDS_BUTTON_CLOSE  "&Cerrar"
 }

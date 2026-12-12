@@ -1257,7 +1257,7 @@ ShowLocationUnavailable(HWND hwndOwner, LPCWSTR pszPath)
         TASKDIALOGCONFIG Config = { sizeof(Config) };
 
         Config.hwndParent = hwndOwner;
-        Config.dwFlags = TDF_SIZE_TO_CONTENT | TDF_POSITION_RELATIVE_TO_WINDOW;
+        Config.dwFlags = TDF_SIZE_TO_CONTENT | TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION;
         Config.dwCommonButtons = TDCBF_OK_BUTTON;
         Config.pszWindowTitle = szTitle;
         Config.pszMainIcon = TD_ERROR_ICON;

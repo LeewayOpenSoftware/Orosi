@@ -152,9 +152,9 @@ EntryToItem(PCWSTR pszEntry, IShellItem **ppItem)
         HRESULT hr = CLSIDFromString((LPOLESTR)(pszEntry + 12), &id);
         if (FAILED(hr))
             return hr;
-        return SHGetKnownFolderItem(id, KF_FLAG_DEFAULT, NULL, IID_PPV_ARG(IShellItem, ppItem));
+        return SHGetKnownFolderItem(id, KF_FLAG_DEFAULT, NULL, IID_IShellItem, (void **)ppItem);
     }
-    return SHCreateItemFromParsingName(pszEntry, NULL, IID_PPV_ARG(IShellItem, ppItem));
+    return SHCreateItemFromParsingName(pszEntry, NULL, IID_IShellItem, (void **)ppItem);
 }
 
 /* The store entry for an item: a default known folder by GUID, anything else by parsing name. */
@@ -172,7 +172,7 @@ ItemToEntry(IShellItem *item, PWSTR pszEntry, SIZE_T cch)
         PWSTR pszKnown = NULL;
         BOOL same = FALSE;
 
-        if (SUCCEEDED(SHGetKnownFolderItem(*DefaultFolders[i], KF_FLAG_DEFAULT, NULL, IID_PPV_ARG(IShellItem, &known))))
+        if (SUCCEEDED(SHGetKnownFolderItem(*DefaultFolders[i], KF_FLAG_DEFAULT, NULL, IID_IShellItem, (void **)&known)))
         {
             if (SUCCEEDED(known->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &pszKnown)))
             {

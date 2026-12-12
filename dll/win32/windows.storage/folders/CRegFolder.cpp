@@ -422,7 +422,12 @@ HRESULT CRegFolder::GetGuidItemAttributes (LPCITEMIDLIST pidl, LPDWORD pdwAttrib
     /* Items have more attributes when on desktop */
     if (_ILIsDesktop(m_pidlRoot))
     {
+        const CLSID *pCLSID = IsRegItem(pidl);
+
         *pdwAttributes |= (dwAttributes & (SFGAO_CANLINK|SFGAO_CANRENAME|SFGAO_HASPROPSHEET));
+        /* Windows: Delete on these desktop icons hides them (HideDesktopIcons) */
+        if (pCLSID && (IsEqualCLSID(*pCLSID, CLSID_MyComputer) || IsEqualCLSID(*pCLSID, CLSID_NetworkPlaces)))
+            *pdwAttributes |= (dwAttributes & SFGAO_CANDELETE);
     }
 
     /* In any case, links can be created */
@@ -972,7 +977,8 @@ HRESULT WINAPI CRegFolder::MapColumnToSCID(UINT column, SHCOLUMNID *pscid)
 /* This PC and Network carry "Map network drive..." and "Disconnect network drive..." (Windows model) */
 enum { IDC_REGITEM_MAPNETDRIVE, IDC_REGITEM_DISCONNECTNETDRIVE };
 
-static BOOL RegItemHasNetDriveVerbs(IShellFolder *psf, IDataObject *pdtobj)
+/* This PC or Network as the only selected item; *pbDesktop tells whether it sits on the desktop */
+static BOOL RegItemIsComputerOrNetwork(IShellFolder *psf, IDataObject *pdtobj, CLSID *pClsid, BOOL *pbDesktop)
 {
     PIDLIST_ABSOLUTE pidlFolder;
     PUITEMID_CHILD *apidl;
@@ -980,15 +986,50 @@ static BOOL RegItemHasNetDriveVerbs(IShellFolder *psf, IDataObject *pdtobj)
     const CLSID *pCLSID;
     BOOL bResult = FALSE;
 
-    if (!pdtobj || SHRestricted(REST_NONETCONNECTDISCONNECT))
+    if (!pdtobj)
         return FALSE;
     if (FAILED(SH_GetApidlFromDataObject(pdtobj, &pidlFolder, &apidl, &cidl)))
         return FALSE;
-    if (cidl == 1 && (pCLSID = static_cast<CRegFolder*>(psf)->IsRegItem(apidl[0])) != NULL)
-        bResult = IsEqualCLSID(*pCLSID, CLSID_MyComputer) || IsEqualCLSID(*pCLSID, CLSID_NetworkPlaces);
+    if (cidl == 1 && (pCLSID = static_cast<CRegFolder*>(psf)->IsRegItem(apidl[0])) != NULL &&
+        (IsEqualCLSID(*pCLSID, CLSID_MyComputer) || IsEqualCLSID(*pCLSID, CLSID_NetworkPlaces)))
+    {
+        *pClsid = *pCLSID;
+        *pbDesktop = _ILIsDesktop(pidlFolder);
+        bResult = TRUE;
+    }
     SHFree(pidlFolder);
     _ILFreeaPidl(apidl, cidl);
     return bResult;
+}
+
+static BOOL RegItemHasNetDriveVerbs(IShellFolder *psf, IDataObject *pdtobj)
+{
+    CLSID clsid;
+    BOOL bDesktop;
+
+    return !SHRestricted(REST_NONETCONNECTDISCONNECT) &&
+           RegItemIsComputerOrNetwork(psf, pdtobj, &clsid, &bDesktop);
+}
+
+/* Delete on This PC or Network on the desktop hides the icon, as Desktop Icon Settings does */
+static HRESULT RegItemHideOnDesktop(REFCLSID clsid)
+{
+    static const LPCWSTR SubKeys[] =
+    {
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\ClassicStartMenu",
+    };
+    WCHAR szClsid[CHARS_IN_GUID];
+    DWORD dwHide = 1;
+    LSTATUS error = ERROR_SUCCESS;
+
+    StringFromGUID2(clsid, szClsid, _countof(szClsid));
+    for (SIZE_T i = 0; i < _countof(SubKeys) && error == ERROR_SUCCESS; ++i)
+        error = SHSetValueW(HKEY_CURRENT_USER, SubKeys[i], szClsid, REG_DWORD, &dwHide, sizeof(dwHide));
+    if (error != ERROR_SUCCESS)
+        return HRESULT_FROM_WIN32(error);
+    PostMessageW(GetShellWindow(), WM_COMMAND, FCIDM_DESKBROWSER_REFRESH, 0);
+    return S_OK;
 }
 
 static HRESULT CALLBACK RegFolderContextMenuCallback(IShellFolder *psf, HWND hwnd, IDataObject *pdtobj,
@@ -1017,6 +1058,15 @@ static HRESULT CALLBACK RegFolderContextMenuCallback(IShellFolder *psf, HWND hwn
     {
         DWORD dwError = WNetDisconnectDialog(hwnd, RESOURCETYPE_DISK);
         return (dwError == NO_ERROR || dwError == (DWORD)-1) ? S_OK : HRESULT_FROM_WIN32(dwError);
+    }
+    if (uMsg == DFM_INVOKECOMMAND && wParam == DFM_CMD_DELETE)
+    {
+        CLSID clsid;
+        BOOL bDesktop;
+
+        if (RegItemIsComputerOrNetwork(psf, pdtobj, &clsid, &bDesktop) && bDesktop)
+            return RegItemHideOnDesktop(clsid);
+        return S_FALSE;
     }
     if (uMsg != DFM_INVOKECOMMAND || wParam != DFM_CMD_PROPERTIES)
         return SHELL32_DefaultContextMenuCallBack(psf, pdtobj, uMsg);

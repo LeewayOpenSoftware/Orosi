@@ -68,7 +68,7 @@ Load(EntryList *list)
     HKEY hKey;
     DWORD type = 0, cb = 0;
     PWSTR buffer;
-    BOOL ok = TRUE;
+    BOOL fOk = TRUE;
 
     list->Count = 0;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, QUICKACCESS_KEY, 0, KEY_QUERY_VALUE, &hKey) != ERROR_SUCCESS)
@@ -87,7 +87,7 @@ Load(EntryList *list)
     if (!buffer || RegQueryValueExW(hKey, QUICKACCESS_VALUE, NULL, &type, (LPBYTE)buffer, &cb) != ERROR_SUCCESS ||
         type != REG_MULTI_SZ)
     {
-        ok = FALSE;
+        fOk = FALSE;
         LoadDefaults(list);
     }
     else
@@ -102,7 +102,7 @@ Load(EntryList *list)
     if (buffer)
         HeapFree(GetProcessHeap(), 0, buffer);
     RegCloseKey(hKey);
-    return ok;
+    return fOk;
 }
 
 static inline HRESULT

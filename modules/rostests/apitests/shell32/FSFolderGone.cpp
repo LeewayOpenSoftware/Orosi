@@ -45,6 +45,9 @@ static DWORD WINAPI WatchThread(LPVOID pv)
     GetClientRect(hwnd, &pWatch->rcClient);
     GetWindowTextW(hwnd, pWatch->szTitle, _countof(pWatch->szTitle));
     PostMessageW(hwnd, TDM_CLICK_BUTTON, IDOK, 0);
+    Sleep(1000);
+    if (IsWindow(hwnd))
+        PostMessageW(hwnd, WM_COMMAND, IDOK, 0);
     return 0;
 }
 

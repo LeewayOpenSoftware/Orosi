@@ -904,7 +904,8 @@ static LONG taskdialog_get_dialog_width(struct taskdialog_info *dialog_info)
         if (dialog_info->main_icon) main_icon_width += GetSystemMetrics(SM_CXICON);
         if (dialog_info->content)
         {
-            taskdialog_get_label_size(dialog_info, dialog_info->content, 0, &size, syslink);
+            taskdialog_get_label_size(dialog_info, dialog_info->content,
+                                      cap - main_icon_width - dialog_info->m.h_spacing * 2, &size, syslink);
             max_width = max(max_width, size.cx + main_icon_width + dialog_info->m.h_spacing * 2);
         }
         max_width = min(max_width, cap);

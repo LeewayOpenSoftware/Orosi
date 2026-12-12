@@ -1227,16 +1227,27 @@ ShowLocationUnavailable(HWND hwndOwner, LPCWSTR pszPath)
     WCHAR szTitle[128], szFormat[512];
     CStringW strText;
     FN_TaskDialogIndirect pTaskDialogIndirect = NULL;
-    HMODULE hComctl32 = LoadLibraryW(L"comctl32.dll");
+    HMODULE hComctl32, hShell32 = GetModuleHandleW(L"shell32.dll");
+    ACTCTXW ActCtx = { sizeof(ActCtx) };
+    HANDLE hActCtx = INVALID_HANDLE_VALUE;
+    ULONG_PTR Cookie = 0;
+    BOOL bActivated = FALSE;
 
     if (!LoadStringW(shell32_hInstance, IDS_LOCATION_UNAVAILABLE_TITLE, szTitle, _countof(szTitle)) ||
         !LoadStringW(shell32_hInstance, IDS_LOCATION_UNAVAILABLE_TEXT, szFormat, _countof(szFormat)))
-    {
-        if (hComctl32)
-            FreeLibrary(hComctl32);
         return;
-    }
     strText.Format(szFormat, pszPath);
+
+    /* The caller need not use common controls v6; the task dialog lives there, so use shell32's manifest */
+    if (hShell32)
+    {
+        ActCtx.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID | ACTCTX_FLAG_HMODULE_VALID;
+        ActCtx.hModule = hShell32;
+        ActCtx.lpResourceName = MAKEINTRESOURCEW(ISOLATIONAWARE_MANIFEST_RESOURCE_ID);
+        hActCtx = CreateActCtxW(&ActCtx);
+        bActivated = hActCtx != INVALID_HANDLE_VALUE && ActivateActCtx(hActCtx, &Cookie);
+    }
+    hComctl32 = LoadLibraryW(L"comctl32.dll");
 
     if (hComctl32)
         pTaskDialogIndirect = (FN_TaskDialogIndirect)GetProcAddress(hComctl32, "TaskDialogIndirect");
@@ -1258,6 +1269,10 @@ ShowLocationUnavailable(HWND hwndOwner, LPCWSTR pszPath)
     }
     if (hComctl32)
         FreeLibrary(hComctl32);
+    if (bActivated)
+        DeactivateActCtx(0, Cookie);
+    if (hActCtx != INVALID_HANDLE_VALUE)
+        ReleaseActCtx(hActCtx);
 }
 
 /**************************************************************************

@@ -25,6 +25,9 @@ static HMENU top_popup_hmenu = NULL;
 
 BOOL fInsideMenuLoop = FALSE;
 BOOL fInEndMenu = FALSE;
+/* Access keys are underlined only when the menu was opened from the keyboard
+   or keyboard cues are always on (Windows model); set when tracking starts */
+static BOOL fMenuUnderline = TRUE;
 
 /* internal popup menu window messages */
 
@@ -79,13 +82,20 @@ BOOL fInEndMenu = FALSE;
 #define MENU_THEME_CHECK_SIZE (16)
 #define MENU_THEME_CHECK_MARGIN (3)
 #define MENU_THEME_CHECKBG_RIGHT (6)
-#define MENU_THEME_TEXT_LEFT (4)
-#define MENU_THEME_TEXT_RIGHT (20)
+#define MENU_THEME_TEXT_LEFT (6)
+#define MENU_THEME_TEXT_RIGHT (48)
 #define MENU_THEME_ITEM_MARGIN (1)
 #define MENU_THEME_SEPARATOR_HEIGHT (5)
 #define MENU_THEME_SUBMENU_RIGHT (7)
 #define MENU_THEME_SUBMENU_SIZE (9)
 #define MENU_THEME_BARITEM_MARGIN (7)
+/* Windows 11 classic popup menu at 96 DPI, measured by API on Windows 11 26100
+   (hive/design-refs/context-menu/MEDIDAS-WIN11.md) */
+#define MENU_THEME_ITEM_HEIGHT (23)
+#define MENU_THEME_SEPARATOR_INSET (8)
+#define MENU_THEME_HOT_INSET_X (2)
+#define MENU_THEME_HOT_INSET_Y (1)
+#define MENU_THEME_HOT_ROUND (8)
 
 typedef struct
 {
@@ -2024,6 +2034,7 @@ static void FASTCALL MENU_CalcItemSize( HDC hdc, PITEM lpitem, PMENU Menu, PWND 
             itemheight = max(itemheight, size.cy);
         }
         itemheight += 2 * MENU_Scale(MENU_THEME_CHECK_MARGIN);
+        itemheight = max(itemheight, MENU_Scale(MENU_THEME_ITEM_HEIGHT));
         lpitem->cxItem += gutter + MENU_Scale(MENU_THEME_TEXT_LEFT);
         lpitem->dxTab = 0;
         if (!(lpitem->fType & MF_SYSMENU) && lpitem->Xlpstr)
@@ -2441,11 +2452,92 @@ static VOID FASTCALL MENU_DrawThemeBox(HDC hdc, const RECT *prc, COLORREF Back, 
                  MENU_BlendColor(Back, MENU_ThemeBoxArt[Box].Fill, MENU_ThemeBoxArt[Box].FillAlpha));
 }
 
+typedef struct _MENU_PALETTE
+{
+    COLORREF Back;
+    COLORREF Text;
+    COLORREF Gray;
+    COLORREF Hot;
+    COLORREF Line;
+    COLORREF Border;
+    INT SeparatorInset;
+} MENU_PALETTE;
+
+/* Windows 11 classic popup menus are dark when the owner asked for dark
+   (DWMWA_USE_IMMERSIVE_DARK_MODE on the owner, one of its parents or owners), light otherwise */
+static BOOL FASTCALL MENU_OwnerIsDark(PMENU Menu)
+{
+    PWND Wnd = Menu ? Menu->spwndNotify : NULL;
+    UINT Depth;
+
+    if (AtomDwmDarkMode == 0)
+        return FALSE;
+    for (Depth = 0; Wnd && Depth < 32; Depth++)
+    {
+        if (UserGetProp(Wnd, AtomDwmDarkMode, FALSE) != NULL)
+            return TRUE;
+        Wnd = (Wnd->style & WS_CHILD) ? Wnd->spwndParent : Wnd->spwndOwner;
+    }
+    return FALSE;
+}
+
+static VOID FASTCALL MENU_GetPalette(PMENU Menu, MENU_PALETTE *Pal)
+{
+    if (MENU_OwnerIsDark(Menu))
+    {
+        /* Windows 11 dark: separators run from border to border */
+        Pal->Back = RGB(44, 44, 44);
+        Pal->Text = RGB(255, 255, 255);
+        Pal->Gray = RGB(120, 120, 120);
+        Pal->Hot = RGB(61, 61, 61);
+        Pal->Line = RGB(62, 62, 62);
+        Pal->Border = RGB(62, 62, 62);
+        Pal->SeparatorInset = 0;
+        return;
+    }
+    Pal->Back = IntGetSysColor(COLOR_MENU);
+    Pal->Text = IntGetSysColor(COLOR_MENUTEXT);
+    Pal->Gray = IntGetSysColor(COLOR_GRAYTEXT);
+    Pal->SeparatorInset = MENU_Scale(MENU_THEME_SEPARATOR_INSET);
+    if (Pal->Back == RGB(240, 240, 240) && Pal->Text == RGB(0, 0, 0))
+    {
+        /* the default scheme: Windows 11 light menu colors */
+        Pal->Back = RGB(249, 249, 249);
+        Pal->Hot = RGB(240, 240, 240);
+        Pal->Line = RGB(215, 215, 215);
+        Pal->Border = RGB(229, 229, 229);
+        return;
+    }
+    /* any other scheme (high contrast included) keeps its own colors */
+    Pal->Hot = MENU_MixColor(Pal->Back, Pal->Text, 18);
+    Pal->Line = MENU_MixColor(Pal->Back, Pal->Text, 27);
+    Pal->Border = MENU_MixColor(Pal->Back, Pal->Text, 40);
+}
+
+static VOID FASTCALL MENU_DrawHotItem(HDC hdc, const RECT *prcItem, COLORREF Color)
+{
+    RECT rc = *prcItem;
+    HPEN hpenOld;
+    HBRUSH hbrOld;
+
+    RECTL_vInflateRect(&rc, -MENU_Scale(MENU_THEME_HOT_INSET_X), -MENU_Scale(MENU_THEME_HOT_INSET_Y));
+    hpenOld = NtGdiSelectPen(hdc, NtGdiGetStockObject(NULL_PEN));
+    hbrOld = NtGdiSelectBrush(hdc, NtGdiGetStockObject(DC_BRUSH));
+    IntSetDCBrushColor(hdc, Color);
+    /* a NULL pen leaves the right and bottom edges out */
+    NtGdiRoundRect(hdc, rc.left, rc.top, rc.right + 1, rc.bottom + 1,
+                   MENU_Scale(MENU_THEME_HOT_ROUND), MENU_Scale(MENU_THEME_HOT_ROUND));
+    if (hbrOld)
+        NtGdiSelectBrush(hdc, hbrOld);
+    if (hpenOld)
+        NtGdiSelectPen(hdc, hpenOld);
+}
+
 static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc, PITEM lpitem,
                                               const RECT *prcItem, UINT odaction)
 {
-    COLORREF back = IntGetSysColor(COLOR_MENU);
-    COLORREF text = IntGetSysColor(COLOR_MENUTEXT);
+    MENU_PALETTE pal;
+    COLORREF back, text;
     BOOL grayed = (lpitem->fState & MF_GRAYED) != 0;
     BOOL checked = (lpitem->fState & MF_CHECKED) != 0;
     BOOL noCheck = ((Menu->fFlags & MNS_STYLE_MASK) & MNS_NOCHECK) != 0;
@@ -2457,35 +2549,26 @@ static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc
     INT checkH;
     RECT rc, rcCheck;
 
-    FillRect(hdc, prcItem, Menu->hbrBack ? Menu->hbrBack : IntGetSysColorBrush(COLOR_MENU));
-    if (gutter)
-    {
-        RECTL_vSetRect(&rc, prcItem->left + gutter - 1, prcItem->top, prcItem->left + gutter, prcItem->bottom);
-        MENU_FillColor(hdc, &rc, MENU_MixColor(back, text, 27));
-    }
+    /* Windows 11 classic menu: no gutter, full-width thin separators, rounded hot item */
+    MENU_GetPalette(Menu, &pal);
+    back = pal.Back;
+    text = pal.Text;
+    if (Menu->hbrBack)
+        FillRect(hdc, prcItem, Menu->hbrBack);
+    else
+        MENU_FillColor(hdc, prcItem, back);
 
     if (lpitem->fType & MF_SEPARATOR)
     {
-        INT y = prcItem->top + MENU_Scale(MENU_THEME_ITEM_MARGIN) + MENU_Scale(2) +
-                (cyItem - MENU_Scale(MENU_THEME_SEPARATOR_HEIGHT + 2 * MENU_THEME_ITEM_MARGIN)) / 2;
+        INT y = prcItem->top + (cyItem - 1) / 2;
 
-        RECTL_vSetRect(&rc, prcItem->left + gutter, y, prcItem->right, y + 1);
-        MENU_FillColor(hdc, &rc, MENU_MixColor(back, text, 27));
+        RECTL_vSetRect(&rc, prcItem->left + pal.SeparatorInset, y, prcItem->right - pal.SeparatorInset, y + 1);
+        MENU_FillColor(hdc, &rc, pal.Line);
         return;
     }
 
     if (lpitem->fState & MF_HILITE)
-    {
-        UINT box = grayed ? MENU_BOX_DISABLEDHOT : MENU_BOX_HOT;
-
-        MENU_DrawThemeBox(hdc, prcItem, back, box);
-        if (gutter)
-        {
-            RECTL_vSetRect(&rc, prcItem->left + gutter - 1, prcItem->top + 1, prcItem->left + gutter, prcItem->bottom - 1);
-            MENU_FillColor(hdc, &rc, MENU_BlendColor(MENU_MixColor(back, text, 27), MENU_ThemeBoxArt[box].Fill,
-                                                     MENU_ThemeBoxArt[box].FillAlpha));
-        }
-    }
+        MENU_DrawHotItem(hdc, prcItem, pal.Hot);
 
     IntGdiSetBkMode(hdc, TRANSPARENT);
 
@@ -2559,6 +2642,9 @@ static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc
         UINT uFormat = DT_LEFT | DT_VCENTER | DT_SINGLELINE;
         INT i;
 
+        if (!(Menu->fFlags & MNF_UNDERLINE))
+            uFormat |= DT_HIDEPREFIX;
+
         for (i = 0; Text[i]; i++)
         {
             if (Text[i] == L'\t' || Text[i] == L'\b')
@@ -2568,7 +2654,7 @@ static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc
         if (lpitem->fState & MFS_DEFAULT)
             hfontOld = NtGdiSelectFont(hdc, ghMenuFontBold);
 
-        IntGdiSetTextColor(hdc, IntGetSysColor(grayed ? COLOR_GRAYTEXT : COLOR_MENUTEXT));
+        IntGdiSetTextColor(hdc, grayed ? pal.Gray : pal.Text);
         rc = *prcItem;
         rc.left += gutter + MENU_Scale(MENU_THEME_TEXT_LEFT);
         rc.top += MENU_Scale(MENU_THEME_ITEM_MARGIN);
@@ -2926,6 +3012,9 @@ static void FASTCALL MENU_DrawMenuItem(PWND Wnd, PMENU Menu, PWND WndOwner, HDC 
                        DT_CENTER | DT_VCENTER | DT_SINGLELINE :
                        DT_LEFT | DT_VCENTER | DT_SINGLELINE;
 
+        if (!menuBar && !(Menu->fFlags & MNF_UNDERLINE))
+            uFormat |= DT_HIDEPREFIX;
+
         if (((Menu->fFlags & MNS_STYLE_MASK) & MNS_CHECKORBMP))
              rect.left += max(0, (int)(Menu->cxTextAlign - UserGetSystemMetrics(SM_CXMENUCHECK)));
         else
@@ -3041,7 +3130,15 @@ static void FASTCALL MENU_DrawPopupMenu(PWND wnd, HDC hdc, PMENU menu )
         HPEN hPrevPen;
 
         /* FIXME: Maybe we don't have to fill the background manually */
-        FillRect(hdc, &rect, brush);
+        if (menu && !menu->hbrBack && MENU_Themed(menu))
+        {
+            MENU_PALETTE pal;
+
+            MENU_GetPalette(menu, &pal);
+            MENU_FillColor(hdc, &rect, pal.Back);
+        }
+        else
+            FillRect(hdc, &rect, brush);
 
         hPrevPen = NtGdiSelectPen( hdc, NtGdiGetStockObject( NULL_PEN ) );
         if ( hPrevPen )
@@ -3397,6 +3494,11 @@ static BOOL FASTCALL MENU_ShowPopup(PWND pwndOwner, PMENU menu, UINT id, UINT fl
     PWND pWnd;
     USER_REFERENCE_ENTRY Ref;
     BOOL bIsPopup = (flags & TPM_POPUPMENU) != 0;
+
+    if (fMenuUnderline)
+        menu->fFlags |= MNF_UNDERLINE;
+    else
+        menu->fFlags &= ~MNF_UNDERLINE;
 
     TRACE("owner=%p menu=%p id=0x%04x x=0x%04x y=0x%04x\n",
           pwndOwner, menu, id, x, y);
@@ -4983,6 +5085,8 @@ static BOOL FASTCALL MENU_InitTracking(PWND pWnd, PMENU Menu, BOOL bPopup, UINT 
 
     fInsideMenuLoop = TRUE;
     fInEndMenu = FALSE;
+    fMenuUnderline = SPITESTPREF(UPM_KEYBOARDCUES) ||
+                     (pti->pDeskInfo && pti->pDeskInfo->LastInputWasKbd);
     fTrackingExited = FALSE;
 
     /* Send WM_ENTERMENULOOP and WM_INITMENU message only if TPM_NONOTIFY flag is not specified */
@@ -5286,6 +5390,32 @@ PopupMenuWndProc(
         }
         break;
       }
+
+    case WM_NCPAINT:
+      if (pPopupMenu->spmenu && !pPopupMenu->spmenu->hbrBack && MENU_Themed(pPopupMenu->spmenu))
+      {
+          /* Windows 11 classic menu frame: a thin border, the menu color inside it */
+          HDC hdc = UserGetDCEx(Wnd, 0, DCX_CACHE | DCX_WINDOW);
+
+          if (hdc)
+          {
+              MENU_PALETTE pal;
+              RECT rc;
+
+              MENU_GetPalette(pPopupMenu->spmenu, &pal);
+              NtGdiExcludeClipRect(hdc, Wnd->rcClient.left - Wnd->rcWindow.left,
+                                   Wnd->rcClient.top - Wnd->rcWindow.top,
+                                   Wnd->rcClient.right - Wnd->rcWindow.left,
+                                   Wnd->rcClient.bottom - Wnd->rcWindow.top);
+              RECTL_vSetRect(&rc, 0, 0, Wnd->rcWindow.right - Wnd->rcWindow.left,
+                             Wnd->rcWindow.bottom - Wnd->rcWindow.top);
+              MENU_DrawBox(hdc, &rc, pal.Border, pal.Back);
+              UserReleaseDC(Wnd, hdc, FALSE);
+          }
+          break;
+      }
+      *lResult = IntDefWindowProc(Wnd, Message, wParam, lParam, FALSE);
+      break;
 
     case WM_MOUSEACTIVATE:  /* We don't want to be activated */
       *lResult = MA_NOACTIVATE;

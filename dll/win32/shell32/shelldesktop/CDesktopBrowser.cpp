@@ -28,6 +28,19 @@
 
 #include <dbt.h>
 #include <atlsimpcoll.h>
+#include <reactos/colorscheme.h>
+
+/* Windows model: the shell opts its desktop into dark (DWMWA_USE_IMMERSIVE_DARK_MODE) while apps
+   are dark, so the desktop context menus follow AppsUseLightTheme like Explorer's */
+static void ApplyDesktopDarkMode(HWND hwnd)
+{
+    static const WCHAR szDarkModeProp[] = L"ReactOS.Dwm.ImmersiveDarkMode";
+
+    if (ShellAppsUseDarkMode())
+        SetPropW(hwnd, szDarkModeProp, (HANDLE)1);
+    else
+        RemovePropW(hwnd, szDarkModeProp);
+}
 
 // GUID_DEVINTERFACE_VOLUME (ntddstor.h): the class every mounted volume registers, so a
 // device-backed volume announces itself here even when no broadcast reaches this session.
@@ -456,6 +469,7 @@ HRESULT CDesktopBrowser::Initialize(IShellDesktopTray *ShellDesk)
     Create(NULL, NULL, szProgmanWindowName, WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, WS_EX_TOOLWINDOW);
     if (!m_hWnd)
         return E_FAIL;
+    ApplyDesktopDarkMode(m_hWnd);
 
     DEV_BROADCAST_DEVICEINTERFACE_W Filter = { sizeof(Filter), DBT_DEVTYP_DEVICEINTERFACE };
     Filter.dbcc_classguid = GUID_DEVINTERFACE_WPD_SHELL;
@@ -1275,6 +1289,8 @@ LRESULT CDesktopBrowser::OnSettingChange(UINT uMsg, WPARAM wParam, LPARAM lParam
         RegenerateUserEnvironment(&lpEnvironment, TRUE);
     }
     SHSettingsChanged((LPCVOID)wParam, (PCWSTR)lParam); // Invalidate cached restrictions
+    if (lParam && !IS_INTRESOURCE(lParam) && lstrcmpiW((LPCWSTR)lParam, L"ImmersiveColorSet") == 0)
+        ApplyDesktopDarkMode(m_hWnd);
 
     if (m_hWndShellView)
     {

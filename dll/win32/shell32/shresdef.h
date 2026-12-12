@@ -254,6 +254,9 @@
 
 #define IDS_EJECT                339
 #define IDS_DISCONNECT           340
+/* windows.storage: This PC / Network verbs, own string block 23 */
+#define IDS_MAPNETWORKDRIVE      368
+#define IDS_DISCONNECTNETWORKDRIVE 369
 
 #define IDS_OPENFILELOCATION     341
 #define IDS_SENDTO_MENU          343

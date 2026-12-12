@@ -9,6 +9,7 @@
 
 static const WCHAR s_Caption[] = L"MessageBoxLayout test";
 static const WCHAR s_Text[] = L"The system cannot find the file specified.";
+static PCWSTR g_pszText = s_Text;
 
 typedef struct _CHILDREN
 {
@@ -19,7 +20,7 @@ typedef struct _CHILDREN
 
 static DWORD WINAPI MessageBoxThread(LPVOID Param)
 {
-    return MessageBoxW(NULL, s_Text, s_Caption, (UINT)(ULONG_PTR)Param);
+    return MessageBoxW(NULL, g_pszText, s_Caption, (UINT)(ULONG_PTR)Param);
 }
 
 static BOOL CALLBACK FindChildren(HWND hwnd, LPARAM lParam)
@@ -64,7 +65,7 @@ static BOOL SameColor(COLORREF a, COLORREF b)
            abs(GetBValue(a) - GetBValue(b)) <= 2;
 }
 
-static void TestLayout(UINT uType, BOOL bIcon)
+static void TestLayout(UINT uType, BOOL bIcon, LONG MaxTextWidth)
 {
     HANDLE hThread;
     HWND hwnd;
@@ -107,6 +108,19 @@ static void TestLayout(UINT uType, BOOL bIcon)
         ok(rcButton.top - rcText.bottom >= 20, "Gap text-button %ld, expected a content area above the band\n",
            rcButton.top - rcText.bottom);
 
+        if (MaxTextWidth)
+        {
+            HDC hdcScreen = GetDC(NULL);
+            LONG Max = MulDiv(MaxTextWidth, GetDeviceCaps(hdcScreen, LOGPIXELSX), 96);
+            LONG LineHeight = MulDiv(13, GetDeviceCaps(hdcScreen, LOGPIXELSY), 96);
+
+            ReleaseDC(NULL, hdcScreen);
+            ok(rcText.right - rcText.left <= Max + 1 && rcText.right - rcText.left >= Max - 24,
+               "Text width %ld, expected it to wrap at %ld\n", rcText.right - rcText.left, Max);
+            ok(rcText.bottom - rcText.top >= 2 * LineHeight, "Text height %ld, expected more than one line\n",
+               rcText.bottom - rcText.top);
+        }
+
         if (Children.hwndIcon)
         {
             LONG IconCenter, TextCenter;
@@ -116,7 +130,7 @@ static void TestLayout(UINT uType, BOOL bIcon)
             ok(rcIcon.right < rcText.left, "Icon right %ld overlaps text left %ld\n", rcIcon.right, rcText.left);
             IconCenter = (rcIcon.top + rcIcon.bottom) / 2;
             TextCenter = (rcText.top + rcText.bottom) / 2;
-            ok(abs(IconCenter - TextCenter) <= 4, "Icon center %ld, text center %ld\n", IconCenter, TextCenter);
+            ok(MaxTextWidth || abs(IconCenter - TextCenter) <= 4, "Icon center %ld, text center %ld\n", IconCenter, TextCenter);
         }
 
         RedrawWindow(hwnd, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
@@ -139,7 +153,19 @@ static void TestLayout(UINT uType, BOOL bIcon)
 
 START_TEST(MessageBoxLayout)
 {
-    TestLayout(MB_OK | MB_ICONWARNING, TRUE);
-    TestLayout(MB_OK | MB_ICONERROR, TRUE);
-    TestLayout(MB_OK, FALSE);
+    WCHAR szLong[301];
+    UINT i;
+
+    TestLayout(MB_OK | MB_ICONWARNING, TRUE, 0);
+    TestLayout(MB_OK | MB_ICONERROR, TRUE, 0);
+    TestLayout(MB_OK, FALSE, 0);
+
+    /* Windows 11 wraps the text at 371 pixels, 320 beside an icon (96 DPI), whatever the screen size */
+    for (i = 0; i < _countof(szLong) - 1; i++)
+        szLong[i] = (i % 6 == 5) ? L' ' : L'i';
+    szLong[i] = 0;
+    g_pszText = szLong;
+    TestLayout(MB_OK, FALSE, 371);
+    TestLayout(MB_OK | MB_ICONERROR, TRUE, 320);
+    g_pszText = s_Text;
 }

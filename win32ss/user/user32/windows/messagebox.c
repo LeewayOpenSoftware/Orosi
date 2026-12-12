@@ -64,6 +64,9 @@ WINE_DEFAULT_DEBUG_CHANNEL(user32);
 #define MSGBOXEX_BAND_PAD_TOP   (10)
 #define MSGBOXEX_BAND_PAD_BOTTOM (9)
 #define MSGBOXEX_BUTTONSPACING  (6)
+/* Widest text before it wraps, measured on Windows 11 at 96 DPI; the same at every screen size. */
+#define MSGBOXEX_TEXT_MAX_CX    (371)
+#define MSGBOXEX_TEXT_MAX_CX_ICON (320)
 #define MSGBOXEX_MAXBTNSTR      (32)
 #define MSGBOXEX_MAXBTNS        (4)
 
@@ -863,9 +866,8 @@ SoftModalMessageBox(IN LPMSGBOXDATA lpMsgBoxData)
     }
 
     /* Calculate the caption rectangle */
-    txtrect.right = MulDiv(GetSystemMetrics(SM_CXSCREEN), 4, 5);
-    if (hIcon)
-        txtrect.right -= GetSystemMetrics(SM_CXICON) + MSGBOXEX_ICON_GAP;
+    txtrect.right = MulDiv(hIcon ? MSGBOXEX_TEXT_MAX_CX_ICON : MSGBOXEX_TEXT_MAX_CX,
+                           GetDeviceCaps(hDC, LOGPIXELSX), 96);
     txtrect.top = txtrect.left = txtrect.bottom = 0;
     if (textlen != 0)
     {

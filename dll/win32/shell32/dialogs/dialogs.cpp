@@ -595,6 +595,29 @@ static INT_PTR CALLBACK RunDlgProc(HWND hwnd, UINT message, WPARAM wParam, LPARA
             SetFocus(hwndCombo);
             return TRUE;
 
+        case WM_ERASEBKGND:
+        {
+            /* Windows 11: white content area, button band from 60 dialog units down */
+            RECT rcClient, rcBand = { 0, 60, 0, 0 };
+
+            GetClientRect(hwnd, &rcClient);
+            MapDialogRect(hwnd, &rcBand);
+            rcBand.top = min(rcBand.top, rcClient.bottom);
+            rcBand.left = rcClient.left;
+            rcBand.right = rcClient.right;
+            rcBand.bottom = rcClient.bottom;
+            rcClient.bottom = rcBand.top;
+            FillRect((HDC)wParam, &rcClient, GetSysColorBrush(COLOR_WINDOW));
+            FillRect((HDC)wParam, &rcBand, GetSysColorBrush(COLOR_3DFACE));
+            SetWindowLongPtrW(hwnd, DWLP_MSGRESULT, TRUE);
+            return TRUE;
+        }
+
+        case WM_CTLCOLORSTATIC:
+            SetTextColor((HDC)wParam, GetSysColor(COLOR_WINDOWTEXT));
+            SetBkColor((HDC)wParam, GetSysColor(COLOR_WINDOW));
+            return (INT_PTR)GetSysColorBrush(COLOR_WINDOW);
+
         case WM_DESTROY:
             if (prfdp->bCoInited)
                 CoUninitialize();

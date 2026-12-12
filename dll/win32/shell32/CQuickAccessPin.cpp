@@ -32,7 +32,7 @@ HRESULT WINAPI CQuickAccessPin::Initialize(LPCWSTR pszCommandName, IPropertyBag 
 HRESULT WINAPI CQuickAccessPin::GetState(IShellItemArray *psiItemArray, BOOL fOkToBeSlow, EXPCMDSTATE *pCmdState)
 {
     DWORD count = 0;
-    BOOL anyPinned = FALSE, anyUnpinned = FALSE;
+    BOOL anyUnpinned = FALSE;
 
     if (!pCmdState)
         return E_POINTER;
@@ -44,9 +44,7 @@ HRESULT WINAPI CQuickAccessPin::GetState(IShellItemArray *psiItemArray, BOOL fOk
         CComPtr<IShellItem> item;
         if (FAILED(psiItemArray->GetItemAt(i, &item)) || !QuickAccessCanPin(item))
             return S_OK;
-        if (QuickAccess::IsPinned(item))
-            anyPinned = TRUE;
-        else
+        if (!QuickAccess::IsPinned(item))
             anyUnpinned = TRUE;
     }
     /* As in Windows: "Pin" while any selected folder is unpinned, "Unpin" once all of them are pinned */

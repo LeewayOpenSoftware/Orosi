@@ -68,7 +68,7 @@ BEGIN
         MENUITEM "&Copy", IDM_COPY
         MENUITEM "Paste", IDM_INSERT //FIXME: accel is missing, check the comment in "context menus" comment-section on how to proceed
         MENUITEM SEPARATOR
-        MENUITEM "Create &Link", IDM_CREATELINK
+        MENUITEM "Create &shortcut", IDM_CREATELINK
         MENUITEM "&Delete", IDM_DELETE
         MENUITEM "&Rename", IDM_RENAME //FIXME: accel is wrong, check the comment in "context menus" comment-section on how to proceed
         MENUITEM SEPARATOR
@@ -775,7 +775,7 @@ BEGIN
     IDS_VIEW_DETAILS "&Details"
     IDS_SELECT "Select"
     IDS_OPEN "Open"
-    IDS_CREATELINK "Create &Link"
+    IDS_CREATELINK "Create &shortcut"
     IDS_COPY "&Copy"
     IDS_DELETE "Delete"
     IDS_PROPERTIES "Properties" //FIXME: 3rd: must be changed to &R for all en-US,en-gb,ja-JP,ko-KO,3xChinese (and yet undecided langs). In-sync with IDM_PROPERTIES. This will free &P for 4th step for &Paste
@@ -787,7 +787,7 @@ BEGIN
     IDS_EJECT "Eject"
     IDS_DISCONNECT "Disconnect"
     IDS_OPENFILELOCATION "Open f&ile location"
-    IDS_SENDTO_MENU "Se&nd To"
+    IDS_SENDTO_MENU "Se&nd to"
     IDS_COPYASPATHMENU "Copy as path"
 
     IDS_MOVEERRORTITLE "Error Moving File or Folder"
@@ -902,7 +902,7 @@ BEGIN
     IDS_FS_UNKNOWN "Unknown"
 
     /* Open With */
-    IDS_OPEN_WITH "Open With"
+    IDS_OPEN_WITH "Open with"
     IDS_OPEN_WITH_CHOOSE "Choose Program..."
     IDS_OPEN_WITH_RECOMMENDED "Recommended Programs:"
     IDS_OPEN_WITH_OTHER "Other Programs:"

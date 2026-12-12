@@ -117,7 +117,7 @@ CCopyAsPathMenu::QueryContextMenu(HMENU hMenu, UINT indexMenu, UINT idCmdFirst, 
     TRACE("CCopyAsPathMenu::QueryContextMenu(%p %p %u %u %u %u)\n", this,
           hMenu, indexMenu, idCmdFirst, idCmdLast, uFlags);
 
-    if ((uFlags & CMF_NOVERBS) || !(uFlags & CMF_EXTENDEDVERBS))
+    if (uFlags & CMF_NOVERBS)
         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
 
     // Insert "Copy as path"

@@ -32,6 +32,55 @@ static BOOL InsertMenuItemAt(HMENU hMenu, UINT Pos, UINT Flags)
     return InsertMenuItemW(hMenu, Pos, TRUE, &mii);
 }
 
+extern "C" const GUID CLSID_OpenWithMenu;
+extern "C" const GUID CLSID_CopyAsPathMenu;
+extern "C" const GUID CLSID_SendToMenu;
+
+/* Windows 11 lists Open with, Copy as path and Send to as their own groups */
+static BOOL IsGroupedHandler(REFCLSID clsid)
+{
+    return IsEqualGUID(clsid, CLSID_OpenWithMenu) || IsEqualGUID(clsid, CLSID_CopyAsPathMenu) ||
+           IsEqualGUID(clsid, CLSID_SendToMenu);
+}
+
+static BOOL IsSeparatorAt(HMENU hMenu, int Pos)
+{
+    MENUITEMINFOW mii = { sizeof(mii), MIIM_FTYPE };
+    return Pos >= 0 && GetMenuItemInfoW(hMenu, Pos, TRUE, &mii) && (mii.fType & MFT_SEPARATOR);
+}
+
+/* The cAdded items ending at *pIndexMenu get a separator before and after, never two in a row */
+static void SeparateMenuGroup(HMENU hMenu, UINT *pIndexMenu, int cAdded)
+{
+    int Start = (int)*pIndexMenu - cAdded;
+    if (Start > 0 && !IsSeparatorAt(hMenu, Start - 1))
+    {
+        InsertMenuItemAt(hMenu, Start, MFT_SEPARATOR);
+        ++*pIndexMenu;
+    }
+    if (!IsSeparatorAt(hMenu, (int)*pIndexMenu))
+    {
+        InsertMenuItemAt(hMenu, *pIndexMenu, MFT_SEPARATOR);
+        ++*pIndexMenu;
+    }
+    else
+    {
+        ++*pIndexMenu;
+    }
+}
+
+/* No leading, trailing or doubled separators once every group has been merged */
+static void RemoveRedundantSeparators(HMENU hMenu)
+{
+    for (int i = GetMenuItemCount(hMenu) - 1; i >= 0; --i)
+    {
+        if (!IsSeparatorAt(hMenu, i))
+            continue;
+        if (i == 0 || i == GetMenuItemCount(hMenu) - 1 || IsSeparatorAt(hMenu, i - 1))
+            DeleteMenu(hMenu, i, MF_BYPOSITION);
+    }
+}
+
 static void DCMA_DestroyEntry(DCMENTRY &dcme)
 {
     if (!dcme.pCM)
@@ -773,12 +822,17 @@ CDefaultContextMenu::AddShellExtensionsToMenu(HMENU hMenu, UINT* pIndexMenu, UIN
     {
         DynamicShellEntry& info = m_DynamicEntries.GetNext(it);
 
+        const int cItemsBefore = GetMenuItemCount(hMenu);
         HRESULT hr = info.pCM->QueryContextMenu(hMenu, *pIndexMenu, idCmdFirst + cIds, idCmdLast, uFlags);
         if (SUCCEEDED(hr))
         {
             info.iIdCmdFirst = cIds;
             info.NumIds = HRESULT_CODE(hr);
-            (*pIndexMenu) += info.NumIds;
+            /* Follow the items the handler really inserted: submenu items count as ids but not as entries here */
+            const int cAdded = GetMenuItemCount(hMenu) - cItemsBefore;
+            (*pIndexMenu) += cAdded > 0 ? (UINT)cAdded : 0;
+            if (cAdded > 0 && IsGroupedHandler(info.ClassID))
+                SeparateMenuGroup(hMenu, pIndexMenu, cAdded);
 
             cIds += info.NumIds;
             if (idCmdFirst + cIds >= idCmdLast)
@@ -1153,7 +1207,10 @@ CDefaultContextMenu::QueryContextMenu(
     }
 
     if (!isBackgroundMenu)
+    {
+        RemoveRedundantSeparators(hMenu);
         TryPickDefault(hMenu, idCmdFirst, idDefaultOffset, uFlags);
+    }
 
     // TODO: DFM_MERGECONTEXTMENU_TOP
 

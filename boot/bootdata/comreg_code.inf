@@ -1987,10 +1987,6 @@ HKCR,"AllFilesystemObjects\shellex",,0x00000010
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers",,0x00000010
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\CopyAsPathMenu",,0x00000010
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\CopyAsPathMenu","",0x00000000,"{F3D06E7C-1E45-4A26-847E-F9FCDEE59BE0}"
-HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\CopyTo",,0x00000010
-HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\CopyTo","",0x00000000,"{C2FBB630-2971-11D1-A18C-00C04FD75D13}"
-HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\MoveTo",,0x00000010
-HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\MoveTo","",0x00000000,"{C2FBB631-2971-11D1-A18C-00C04FD75D13}"
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\SendTo",,0x00000010
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\SendTo","",0x00000000,"{7BA4C740-9E81-11CF-99D3-00AA004AE837}"
 HKCR,"AllFilesystemObjects\shellex\ContextMenuHandlers\StartMenuPin",,0x00000010

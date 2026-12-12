@@ -268,6 +268,8 @@
 #define IDS_COPYERRORSUBFOLDER   350
 #define IDS_MOVEERROR            351
 #define IDS_COPYERROR            352
+#define IDS_LOCATION_UNAVAILABLE_TITLE 398
+#define IDS_LOCATION_UNAVAILABLE_TEXT  399
 
 /* Shortcut property sheet */
 #define IDS_SHORTCUT_RUN_NORMAL  4167

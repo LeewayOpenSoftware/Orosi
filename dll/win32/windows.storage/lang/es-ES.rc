@@ -10,6 +10,8 @@ LANGUAGE LANG_SPANISH, SUBLANG_NEUTRAL
 STRINGTABLE
 BEGIN
     IDS_DIRECTORY "Directorio"
+    IDS_LOCATION_UNAVAILABLE_TITLE "Ubicación no disponible"
+    IDS_LOCATION_UNAVAILABLE_TEXT "%s no está disponible. Si la ubicación está en este equipo, asegúrese de que el dispositivo o la unidad esté conectado o que el disco esté insertado, e inténtelo de nuevo. Si la ubicación está en una red, asegúrese de que esté conectado a la red o a Internet, y después inténtelo de nuevo. Si aún así no encuentra la ubicación, esta podría haberse movido o eliminado."
     IDS_ANY_FILE "Archivo %s"
     IDS_OPEN_VERB "&Abrir"
     IDS_OPENFILELOCATION "Abrir &ubicación del archivo"

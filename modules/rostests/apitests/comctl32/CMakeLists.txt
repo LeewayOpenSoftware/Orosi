@@ -14,6 +14,7 @@ list(APPEND SOURCE
     TabControlKeys.c
     StatusBarResize.c
     SysLinkIdealSize.c
+    TaskDialogSize.c
     TaskDialogTitle.c
     testlist.c
     themestate.c

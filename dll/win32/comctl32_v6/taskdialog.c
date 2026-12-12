@@ -37,6 +37,9 @@
 WINE_DEFAULT_DEBUG_CHANNEL(taskdialog);
 
 static const UINT DIALOG_MIN_WIDTH = 240;
+/* Client width on Windows 11 at 96 DPI, and the widest TDF_SIZE_TO_CONTENT grows to */
+static const UINT DIALOG_WIDTH_96DPI = 350;
+static const UINT DIALOG_CONTENT_MAX_WIDTH_96DPI = 556;
 static const UINT DIALOG_SPACING = 5;
 static const UINT DIALOG_BUTTON_WIDTH = 50;
 static const UINT DIALOG_BUTTON_HEIGHT = 14;
@@ -103,6 +106,15 @@ static void taskdialog_du_to_px(struct taskdialog_info *dialog_info, LONG *width
 {
     if (width) *width = MulDiv(*width, dialog_info->m.x_baseunit, 4);
     if (height) *height = MulDiv(*height, dialog_info->m.y_baseunit, 8);
+}
+
+static LONG taskdialog_scale_96dpi(LONG value)
+{
+    HDC hdc = GetDC(NULL);
+    LONG dpi = hdc ? GetDeviceCaps(hdc, LOGPIXELSX) : 96;
+
+    if (hdc) ReleaseDC(NULL, hdc);
+    return MulDiv(value, dpi, 96);
 }
 
 static void template_write_data(char **ptr, const void *src, unsigned int size)
@@ -580,7 +592,7 @@ static void taskdialog_set_icon(struct taskdialog_info *dialog_info, INT element
 
     if (element == TDIE_ICON_MAIN)
     {
-        SendMessageW(dialog_info->hwnd, WM_SETICON, (WPARAM)ICON_BIG, (LPARAM)hicon);
+        /* Windows 11 shows no icon in the title bar of a task dialog */
         SendMessageW(dialog_info->main_icon, STM_SETICON, (WPARAM)hicon, 0);
     }
     else if (element == TDIE_ICON_FOOTER)
@@ -885,15 +897,22 @@ static LONG taskdialog_get_dialog_width(struct taskdialog_info *dialog_info)
     screen_width = taskdialog_get_reference_rect(taskconfig, &rect);
     if ((taskconfig->dwFlags & TDF_SIZE_TO_CONTENT) && !taskconfig->cxWidth)
     {
-        max_width = DIALOG_MIN_WIDTH;
-        taskdialog_du_to_px(dialog_info, &max_width, NULL);
+        LONG cap = taskdialog_scale_96dpi(DIALOG_CONTENT_MAX_WIDTH_96DPI);
+
+        max_width = taskdialog_scale_96dpi(DIALOG_WIDTH_96DPI);
         main_icon_width = dialog_info->m.h_spacing;
         if (dialog_info->main_icon) main_icon_width += GetSystemMetrics(SM_CXICON);
         if (dialog_info->content)
         {
-            taskdialog_get_label_size(dialog_info, dialog_info->content, 0, &size, syslink);
+            taskdialog_get_label_size(dialog_info, dialog_info->content, screen_width, &size, syslink);
             max_width = max(max_width, size.cx + main_icon_width + dialog_info->m.h_spacing * 2);
         }
+        max_width = min(max_width, cap);
+    }
+    else if (!taskconfig->cxWidth)
+    {
+        /* TODO: widen long content toward a square client area, as Windows 11 does */
+        max_width = taskdialog_scale_96dpi(DIALOG_WIDTH_96DPI);
     }
     else
     {

@@ -9,6 +9,7 @@
  */
 
 #include <precomp.h>
+#include <ntstatus.h>
 
 WINE_DEFAULT_DEBUG_CHANNEL (shell);
 
@@ -1219,6 +1220,62 @@ HRESULT WINAPI CFSFolder::ParseDisplayName(HWND hwndOwner,
     return hr;
 }
 
+typedef HRESULT (WINAPI *FN_TaskDialogIndirect)(const TASKDIALOGCONFIG *, int *, int *, BOOL *);
+
+static void
+ShowLocationUnavailable(HWND hwndOwner, LPCWSTR pszPath)
+{
+    WCHAR szTitle[128], szFormat[512];
+    CStringW strText;
+    FN_TaskDialogIndirect pTaskDialogIndirect = NULL;
+    HMODULE hComctl32, hShell32 = GetModuleHandleW(L"shell32.dll");
+    ACTCTXW ActCtx = { sizeof(ActCtx) };
+    HANDLE hActCtx = INVALID_HANDLE_VALUE;
+    ULONG_PTR Cookie = 0;
+    BOOL bActivated = FALSE;
+
+    if (!LoadStringW(shell32_hInstance, IDS_LOCATION_UNAVAILABLE_TITLE, szTitle, _countof(szTitle)) ||
+        !LoadStringW(shell32_hInstance, IDS_LOCATION_UNAVAILABLE_TEXT, szFormat, _countof(szFormat)))
+        return;
+    strText.Format(szFormat, pszPath);
+
+    /* The caller need not use common controls v6; the task dialog lives there, so use shell32's manifest */
+    if (hShell32)
+    {
+        ActCtx.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID | ACTCTX_FLAG_HMODULE_VALID;
+        ActCtx.hModule = hShell32;
+        ActCtx.lpResourceName = MAKEINTRESOURCEW(ISOLATIONAWARE_MANIFEST_RESOURCE_ID);
+        hActCtx = CreateActCtxW(&ActCtx);
+        bActivated = hActCtx != INVALID_HANDLE_VALUE && ActivateActCtx(hActCtx, &Cookie);
+    }
+    hComctl32 = LoadLibraryW(L"comctl32.dll");
+
+    if (hComctl32)
+        pTaskDialogIndirect = (FN_TaskDialogIndirect)GetProcAddress(hComctl32, "TaskDialogIndirect");
+    if (pTaskDialogIndirect)
+    {
+        TASKDIALOGCONFIG Config = { sizeof(Config) };
+
+        Config.hwndParent = hwndOwner;
+        Config.dwFlags = TDF_SIZE_TO_CONTENT | TDF_POSITION_RELATIVE_TO_WINDOW | TDF_ALLOW_DIALOG_CANCELLATION;
+        Config.dwCommonButtons = TDCBF_OK_BUTTON;
+        Config.pszWindowTitle = szTitle;
+        Config.pszMainIcon = TD_ERROR_ICON;
+        Config.pszContent = strText;
+        pTaskDialogIndirect(&Config, NULL, NULL, NULL);
+    }
+    else
+    {
+        MessageBoxW(hwndOwner, strText, szTitle, MB_OK | MB_ICONERROR);
+    }
+    if (hComctl32)
+        FreeLibrary(hComctl32);
+    if (bActivated)
+        DeactivateActCtx(0, Cookie);
+    if (hActCtx != INVALID_HANDLE_VALUE)
+        ReleaseActCtx(hActCtx);
+}
+
 /**************************************************************************
 * CFSFolder::EnumObjects
 * PARAMETERS
@@ -1239,6 +1296,40 @@ HRESULT WINAPI CFSFolder::EnumObjects(
         if (m_pidlRoot)
             return E_INVALIDARG;
         return ShellObjectCreator<CEnumIDListBase>(IID_PPV_ARG(IEnumIDList, ppEnumIDList));
+    }
+    WCHAR szSpec[MAX_PATH];
+    WIN32_FIND_DATAW FindData;
+    HANDLE hFind = INVALID_HANDLE_VALUE;
+
+    if (SUCCEEDED(StringCchCopyW(szSpec, _countof(szSpec), m_sPathTarget)) && PathAppendW(szSpec, L"*"))
+        hFind = FindFirstFileW(szSpec, &FindData);
+    else
+        szSpec[0] = UNICODE_NULL;
+    if (hFind != INVALID_HANDLE_VALUE)
+    {
+        FindClose(hFind);
+    }
+    else if (szSpec[0])
+    {
+        DWORD dwError = GetLastError();
+
+        /* A folder deleted while it is open stays as delete pending until the last handle closes;
+           on Windows 11 it is unlinked at once, so treat it as not found */
+        if (dwError == ERROR_ACCESS_DENIED && RtlGetLastNtStatus() == STATUS_DELETE_PENDING)
+            dwError = ERROR_PATH_NOT_FOUND;
+
+        /* Windows 11: a folder that is gone fails with its error, or shows "Location is not available"
+           and fails with ERROR_CANCELLED when there is a window to show it on */
+        if (dwError == ERROR_PATH_NOT_FOUND || dwError == ERROR_INVALID_DRIVE || dwError == ERROR_BAD_NETPATH ||
+            dwError == ERROR_BAD_NET_NAME)
+        {
+            if (ppEnumIDList)
+                *ppEnumIDList = NULL;
+            if (!hwndOwner)
+                return HRESULT_FROM_WIN32(dwError);
+            ShowLocationUnavailable(hwndOwner, m_sPathTarget);
+            return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        }
     }
     return ShellObjectCreatorInit<CFileSysEnum>(m_sPathTarget, dwFlags, IID_PPV_ARG(IEnumIDList, ppEnumIDList));
 }

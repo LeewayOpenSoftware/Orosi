@@ -27,6 +27,7 @@ list(APPEND SOURCE
     ExtractIconEx.cpp
     FileTypeName.cpp
     FindExecutable.cpp
+    FSFolderGone.cpp
     FontsFolderExtension.cpp
     GetDisplayNameOf.cpp
     GUIDFromString.cpp

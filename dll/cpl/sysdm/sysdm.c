@@ -164,7 +164,7 @@ SystemApplet(HWND hwnd, UINT uMsg, LPARAM wParam, LPARAM lParam)
     HPSXA hpsxa = NULL;
     INT nPage = 0;
     INT PageIndex[6];
-    UINT nBefore, i;
+    UINT nBefore, nBuiltIn, i;
     LONG Ret;
     static INITCOMMONCONTROLSEX icc = {sizeof(INITCOMMONCONTROLSEX), ICC_LINK_CLASS};
 
@@ -220,6 +220,8 @@ SystemApplet(HWND hwnd, UINT uMsg, LPARAM wParam, LPARAM lParam)
     ADD_SYSDM_PAGE(4, InitPropSheetPage(&psh, IDD_PROPPAGEPROTECTION, ProtectionPageProc));
     ADD_SYSDM_PAGE(5, InitPropSheetPage(&psh, IDD_PROPPAGEREMOTE, RemotePageProc));
 
+    nBuiltIn = psh.nPages;
+
     /* Load additional pages provided by shell extensions */
     hpsxa = SHCreatePropSheetExtArray(HKEY_LOCAL_MACHINE, REGSTR_PATH_CONTROLSFOLDER TEXT("\\System"), MAX_SYSTEM_PAGES - psh.nPages);
     if (hpsxa != NULL)
@@ -232,10 +234,11 @@ SystemApplet(HWND hwnd, UINT uMsg, LPARAM wParam, LPARAM lParam)
         if (PageIndex[nPage] >= 0)
             psh.nStartPage = PageIndex[nPage];
     }
-    else if (nPage > 0 && (UINT)nPage < psh.nPages)
+    else if (nPage >= (INT)_countof(PageIndex) &&
+             nBuiltIn + (UINT)(nPage - _countof(PageIndex)) < psh.nPages)
     {
-        /* pages added by shell extensions follow the built-in ones */
-        psh.nStartPage = nPage;
+        /* page 6 is the first shell extension page, whichever built-in pages loaded */
+        psh.nStartPage = nBuiltIn + (UINT)(nPage - _countof(PageIndex));
     }
 
     Ret = (LONG)(PropertySheet(&psh) != -1);

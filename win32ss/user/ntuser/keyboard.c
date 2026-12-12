@@ -1272,6 +1272,10 @@ ProcessKeyEvent(WORD wVk, WORD wScanCode, DWORD dwFlags, BOOL bInjected, DWORD d
         return TRUE;
     }
 
+    /* The keyboard is now the last input: menus opened from here show their access keys */
+    if (bIsDown && gpdeskInputDesktop && gpdeskInputDesktop->pDeskInfo)
+        gpdeskInputDesktop->pDeskInfo->LastInputWasKbd = TRUE;
+
     if (bIsDown)
     {
         /* Update keyboard LEDs */

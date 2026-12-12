@@ -230,6 +230,13 @@ UserSendMouseInputWorker(MOUSEINPUT *pmi, BOOL bInjected)
     if (bInjected)
         RawInputProcessMouseInput(pmi);
 
+    /* A click makes the mouse the last input: keyboard cues (menu access keys) hide again */
+    if ((dwFlags & (MOUSEEVENTF_LEFTDOWN | MOUSEEVENTF_RIGHTDOWN | MOUSEEVENTF_MIDDLEDOWN | MOUSEEVENTF_XDOWN)) &&
+        gpdeskInputDesktop && gpdeskInputDesktop->pDeskInfo)
+    {
+        gpdeskInputDesktop->pDeskInfo->LastInputWasKbd = FALSE;
+    }
+
     if (pmi->dwFlags & MOUSEEVENTF_MOVE)
     {
         /* Mouse has changes position */

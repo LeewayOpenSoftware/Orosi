@@ -25,6 +25,9 @@ static HMENU top_popup_hmenu = NULL;
 
 BOOL fInsideMenuLoop = FALSE;
 BOOL fInEndMenu = FALSE;
+/* Access keys are underlined only when the menu was opened from the keyboard
+   or keyboard cues are always on (Windows model); set when tracking starts */
+static BOOL fMenuUnderline = TRUE;
 
 /* internal popup menu window messages */
 
@@ -2639,6 +2642,9 @@ static VOID FASTCALL MENU_DrawThemedPopupItem(PMENU Menu, PWND WndOwner, HDC hdc
         UINT uFormat = DT_LEFT | DT_VCENTER | DT_SINGLELINE;
         INT i;
 
+        if (!(Menu->fFlags & MNF_UNDERLINE))
+            uFormat |= DT_HIDEPREFIX;
+
         for (i = 0; Text[i]; i++)
         {
             if (Text[i] == L'\t' || Text[i] == L'\b')
@@ -3005,6 +3011,9 @@ static void FASTCALL MENU_DrawMenuItem(PWND Wnd, PMENU Menu, PWND WndOwner, HDC 
         UINT uFormat = menuBar ?
                        DT_CENTER | DT_VCENTER | DT_SINGLELINE :
                        DT_LEFT | DT_VCENTER | DT_SINGLELINE;
+
+        if (!menuBar && !(Menu->fFlags & MNF_UNDERLINE))
+            uFormat |= DT_HIDEPREFIX;
 
         if (((Menu->fFlags & MNS_STYLE_MASK) & MNS_CHECKORBMP))
              rect.left += max(0, (int)(Menu->cxTextAlign - UserGetSystemMetrics(SM_CXMENUCHECK)));
@@ -3485,6 +3494,11 @@ static BOOL FASTCALL MENU_ShowPopup(PWND pwndOwner, PMENU menu, UINT id, UINT fl
     PWND pWnd;
     USER_REFERENCE_ENTRY Ref;
     BOOL bIsPopup = (flags & TPM_POPUPMENU) != 0;
+
+    if (fMenuUnderline)
+        menu->fFlags |= MNF_UNDERLINE;
+    else
+        menu->fFlags &= ~MNF_UNDERLINE;
 
     TRACE("owner=%p menu=%p id=0x%04x x=0x%04x y=0x%04x\n",
           pwndOwner, menu, id, x, y);
@@ -5071,6 +5085,8 @@ static BOOL FASTCALL MENU_InitTracking(PWND pWnd, PMENU Menu, BOOL bPopup, UINT 
 
     fInsideMenuLoop = TRUE;
     fInEndMenu = FALSE;
+    fMenuUnderline = SPITESTPREF(UPM_KEYBOARDCUES) ||
+                     (pti->pDeskInfo && pti->pDeskInfo->LastInputWasKbd);
     fTrackingExited = FALSE;
 
     /* Send WM_ENTERMENULOOP and WM_INITMENU message only if TPM_NONOTIFY flag is not specified */

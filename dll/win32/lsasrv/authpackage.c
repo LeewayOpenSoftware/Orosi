@@ -1256,7 +1256,6 @@ LsapAddLogonSessionSids(
     IN PVOID TokenInformation,
     IN LSA_TOKEN_INFORMATION_TYPE TokenInformationType,
     IN SECURITY_LOGON_TYPE LogonType,
-    IN BOOLEAN TrustedCaller,
     IN PLUID LogonId)
 {
     /* Win11: mint the logon-session SID from the assigned LUID; add LOCAL
@@ -1282,9 +1281,7 @@ LsapAddLogonSessionSids(
     if (TokenInfo1->Groups == NULL)
         return STATUS_SUCCESS;
 
-    AddLocalSid = TrustedCaller ||
-                  (LogonType != Interactive &&
-                   LogonType != Network &&
+    AddLocalSid = (LogonType != Network &&
                    LogonType != NetworkCleartext);
 
     Status = RtlAllocateAndInitializeSid(&NtAuthority,
@@ -2699,8 +2696,6 @@ LsapLogonUser(PLSA_API_MSG RequestMsg,
     Status = LsapAddLogonSessionSids(TokenInformation,
                                      TokenInformationType,
                                      LogonType,
-                                     (BOOLEAN)(LogonContext->TrustedCaller ||
-                                               LsapIsTrustedClient(LogonContext->ClientProcessHandle)),
                                      &RequestMsg->LogonUser.Reply.LogonId);
     if (!NT_SUCCESS(Status))
     {

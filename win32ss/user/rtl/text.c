@@ -1301,7 +1301,8 @@ INT WINAPI DrawTextExWorker( HDC hdc,
 #endif
                     return 0;
                 }
-                if (prefix_offset != -1 && prefix_offset < len_seg)
+                /* DT_HIDEPREFIX: the & is still consumed, its underline is not drawn */
+                if (!(flags & DT_HIDEPREFIX) && prefix_offset != -1 && prefix_offset < len_seg)
                 {
                     TEXT_DrawUnderscore (hdc, xseg, y + tm.tmAscent + 1, str, prefix_offset, (flags & DT_NOCLIP) ? NULL : rect);
                 }

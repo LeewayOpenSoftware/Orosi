@@ -1157,11 +1157,15 @@ CDefaultContextMenu::QueryContextMenu(
 
     /* Now let the callback add its own items */
     QCMINFO qcminfo = {hMenu, IndexMenu, idCmdNext, idCmdLast, NULL};
+    const int cItemsBeforeCB = GetMenuItemCount(hMenu);
     if (SUCCEEDED(_DoCallback(DFM_MERGECONTEXTMENU, uFlags, &qcminfo)))
     {
         UINT added = qcminfo.idCmdFirst - idCmdNext;
         cIds += added;
-        IndexMenu += added; // Note: This is incorrect, forgets about separators and causes CORE-18577. We should build the menu in reverse order like Windows...
+        /* Follow the entries really inserted, separators included (CORE-18577):
+           counting ids put the default part inside the callback's group */
+        const int cInserted = GetMenuItemCount(hMenu) - cItemsBeforeCB;
+        IndexMenu += cInserted > 0 ? (UINT)cInserted : 0;
         m_iIdCBFirst = m_iIdSHELast;
         m_iIdCBLast = cIds;
         idCmdNext = idCmdFirst + cIds;

@@ -791,7 +791,7 @@ BEGIN
     IDS_DISCONNECT "Desconectar"
     IDS_OPENFILELOCATION "Abrir &ubicación del archivo"
     IDS_SENDTO_MENU "E&nviar a"
-    IDS_COPYASPATHMENU "Copy as path"
+    IDS_COPYASPATHMENU "Copiar como ruta de acce&so"
 
     IDS_MOVEERRORTITLE "Error moviendo Archivo o Carpeta"
     IDS_COPYERRORTITLE "Error copiando Archivo o Carpeta"

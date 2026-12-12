@@ -312,6 +312,11 @@
 #define IDS_MODE_KEYWORDS              402
 #define IDS_LIGHT                      403
 #define IDS_DARK                       404
+#define IDS_MODE_CUSTOM                912
+#define IDS_MODE_SYSTEM                913
+#define IDS_MODE_SYSTEM_DESC           914
+#define IDS_MODE_APPS                  915
+#define IDS_MODE_APPS_DESC             916
 #define IDS_TRANSPARENCY               405
 #define IDS_TRANSPARENCY_DESC          406
 #define IDS_VISUAL_EFFECTS             407

@@ -1,0 +1,55 @@
+/*
+ * PROJECT:     Orosi uiribbonres.dll resources
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     Orosi Forma resources for uiribbonres.dll
+ * COPYRIGHT:   Copyright 2026 Leeway Open Software
+ */
+
+#include <windef.h>
+#include <winuser.h>
+
+#include "resource.h"
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "Uiribbonres Resources"
+#define REACTOS_STR_INTERNAL_NAME     "uiribbonres"
+#define REACTOS_STR_ORIGINAL_FILENAME "uiribbonres.dll"
+#include <reactos/version.rc>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDB_1450 BITMAP "res/1450.bmp"
+IDB_1451 BITMAP "res/1451.bmp"
+IDB_1452 BITMAP "res/1452.bmp"
+IDB_1453 BITMAP "res/1453.bmp"
+IDB_1454 BITMAP "res/1454.bmp"
+IDB_1455 BITMAP "res/1455.bmp"
+IDB_1456 BITMAP "res/1456.bmp"
+IDB_1537 BITMAP "res/1537.bmp"
+IDB_1538 BITMAP "res/1538.bmp"
+IDB_1540 BITMAP "res/1540.bmp"
+IDB_1541 BITMAP "res/1541.bmp"
+IDB_1542 BITMAP "res/1542.bmp"
+IDB_1543 BITMAP "res/1543.bmp"
+IDB_1630 BITMAP "res/1630.bmp"
+IDB_1631 BITMAP "res/1631.bmp"
+IDB_1632 BITMAP "res/1632.bmp"
+IDB_1633 BITMAP "res/1633.bmp"
+IDB_1634 BITMAP "res/1634.bmp"
+IDB_1635 BITMAP "res/1635.bmp"
+IDB_1636 BITMAP "res/1636.bmp"
+IDB_6004 BITMAP "res/6004.bmp"
+IDPNG_6000 PNG "res/6000.png"
+IDPNG_6001 PNG "res/6001.png"
+IDPNG_6002 PNG "res/6002.png"
+IDPNG_6003 PNG "res/6003.png"
+IDPNG_6005 PNG "res/6005.png"
+IDPNG_6007 PNG "res/6007.png"
+IDPNG_6008 PNG "res/6008.png"
+IDPNG_6009 PNG "res/6009.png"
+IDPNG_6010 PNG "res/6010.png"
+IDPNG_6011 PNG "res/6011.png"
+IDPNG_6012 PNG "res/6012.png"
+IDPNG_6013 PNG "res/6013.png"
+IDPNG_6014 PNG "res/6014.png"
+IDPNG_6015 PNG "res/6015.png"

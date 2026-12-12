@@ -1,0 +1,48 @@
+/*
+ * PROJECT:     Orosi dataexchange.dll resources
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     Orosi Forma resources for dataexchange.dll
+ * COPYRIGHT:   Copyright 2026 Leeway Open Software
+ */
+
+#include <windef.h>
+#include <winuser.h>
+
+#include "resource.h"
+
+#define REACTOS_VERSION_DLL
+#define REACTOS_STR_FILE_DESCRIPTION  "Dataexchange Resources"
+#define REACTOS_STR_INTERNAL_NAME     "dataexchange"
+#define REACTOS_STR_ORIGINAL_FILENAME "dataexchange.dll"
+#include <reactos/version.rc>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+IDPNG_1000 PNG "res/1000.png"
+IDPNG_1001 PNG "res/1001.png"
+IDPNG_1002 PNG "res/1002.png"
+IDPNG_1003 PNG "res/1003.png"
+IDPNG_1004 PNG "res/1004.png"
+IDPNG_1005 PNG "res/1005.png"
+IDPNG_1006 PNG "res/1006.png"
+IDPNG_1007 PNG "res/1007.png"
+IDPNG_1008 PNG "res/1008.png"
+IDPNG_1009 PNG "res/1009.png"
+IDPNG_1010 PNG "res/1010.png"
+IDPNG_1011 PNG "res/1011.png"
+IDPNG_1012 PNG "res/1012.png"
+IDPNG_1013 PNG "res/1013.png"
+IDPNG_1014 PNG "res/1014.png"
+IDPNG_1015 PNG "res/1015.png"
+IDPNG_1016 PNG "res/1016.png"
+IDPNG_1017 PNG "res/1017.png"
+IDPNG_1018 PNG "res/1018.png"
+IDPNG_1019 PNG "res/1019.png"
+IDPNG_1020 PNG "res/1020.png"
+IDPNG_1021 PNG "res/1021.png"
+IDPNG_1022 PNG "res/1022.png"
+IDPNG_1023 PNG "res/1023.png"
+IDPNG_1024 PNG "res/1024.png"
+IDPNG_1025 PNG "res/1025.png"
+IDPNG_1026 PNG "res/1026.png"
+IDPNG_1027 PNG "res/1027.png"

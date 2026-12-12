@@ -328,5 +328,5 @@ Entrez HELP <commande> pour plus d'informations sur les commandes ci-dessus.\n"
     WCMD_NUMCOPIED, "%t%1!u! fichier(s) copié(s)\n"
     WCMD_NOCOPYTOSELF, "Impossible de copier un fichier sur lui-même.\n"
     WCMD_DIRFILENOTFOUND, "Fichier non trouvé\n"
-    WCMD_DIRECTORYOF, "Directory of %1\n\n"
+    WCMD_DIRECTORYOF, " Directory of %1\n\n"
 }

@@ -283,5 +283,5 @@ EXIT\t\t退出 CMD\n\
     WCMD_NUMCOPIED, "已复制 %t%1!u! 个文件\n"
     WCMD_NOCOPYTOSELF, "文件无法被复制到自身。\n"
     WCMD_DIRFILENOTFOUND, "找不到文件\n"
-    WCMD_DIRECTORYOF, "Directory of %1\n\n"
+    WCMD_DIRECTORYOF, " Directory of %1\n\n"
 }

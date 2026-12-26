@@ -3622,6 +3622,16 @@ FileRecord::SetFileDataSize(_In_ AttributeType AttrType,
                                        NewSize)
                     : STATUS_FILE_CORRUPT_ERROR;
             }
+            if (NT_SUCCESS(Status) &&
+                OldDataLength == 0 &&
+                AttributeOwner == this &&
+                TargetAttribute->Flags == ATTR_SPARSE)
+            {
+                (void)SetZeroData(AttrType,
+                                  StreamName,
+                                  0,
+                                  NewSize);
+            }
             return Status;
         }
         Status = AttributeOwner->PromoteResidentData(

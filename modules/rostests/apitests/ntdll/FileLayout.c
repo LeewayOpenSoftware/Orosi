@@ -485,7 +485,23 @@ START_TEST(FileLayout)
                           Stream->ExtentInformationOffset);
                     /* fsutil file layout on Windows 11 shows the sparse data stream as 0x200 Sparse */
                     ok(Stream->AttributeFlags == FILE_ATTRIBUTE_SPARSE_FILE, "sparse: attribute flags %lx\n", Stream->AttributeFlags);
+                    ok(Stream->Flags & 0x8, "sparse: data flags %lx, no clusters expected\n", Stream->Flags);
                 }
+            }
+            {
+                static const char Data[] = "written after the extend";
+                char Back[sizeof(Data)], Head[16], Zero[16] = { 0 };
+
+                ok(SetFilePointer(hFile, 600000, NULL, FILE_BEGIN) == 600000 &&
+                   WriteFile(hFile, Data, sizeof(Data), &Done, NULL) && Done == sizeof(Data) && FlushFileBuffers(hFile),
+                   "sparse: write after the extend failed (%lu)\n", GetLastError());
+                ok(SetFilePointer(hFile, 600000, NULL, FILE_BEGIN) == 600000 &&
+                   ReadFile(hFile, Back, sizeof(Back), &Done, NULL) && Done == sizeof(Back) && !memcmp(Back, Data, sizeof(Data)),
+                   "sparse: data written after the extend did not read back (%lu)\n", GetLastError());
+                ok(SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == 0 &&
+                   ReadFile(hFile, Head, sizeof(Head), &Done, NULL) && Done == sizeof(Head) && !memcmp(Head, Zero, sizeof(Zero)),
+                   "sparse: the range before the write is not zero (%lu)\n", GetLastError());
+                ok(GetFileSize(hFile, NULL) == 1024 * 1024, "sparse: size %lu\n", GetFileSize(hFile, NULL));
             }
         }
         else

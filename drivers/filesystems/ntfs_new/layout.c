@@ -405,7 +405,10 @@ NtfsLayoutWriteFile(
             if (Phase == 2 && (Query->Flags & QUERY_FILE_LAYOUT_INCLUDE_STREAMS))
             {
                 PCWSTR TypeName = NtfsLayoutTypeName(Attr->AttributeType);
-                BOOLEAN NoClusters = !Attr->IsNonResident || Attr->NonResident.AllocatedSize == 0;
+                BOOLEAN Allocated = Attr->IsNonResident && Attr->NonResident.AllocatedSize != 0;
+                BOOLEAN NoClusters = !Allocated ||
+                                     ((Attr->Flags & (0x00FF | 0x8000)) && Attr->Length >= 0x48 &&
+                                      Attr->NonResident.DataRunsOffset >= 0x48 && Attr->NonResident.CompressedDataSize == 0);
                 BOOLEAN DefaultStream;
                 ULONG TypeChars, IdChars;
                 PNTFS_STREAM_LAYOUT_ENTRY Stream;
@@ -477,7 +480,7 @@ NtfsLayoutWriteFile(
                     Stream->StreamInformationOffset = (ULONG)((PUCHAR)Info - (PUCHAR)Stream);
                 }
 
-                if (Attr->IsNonResident && !NoClusters && (Query->Flags & QUERY_FILE_LAYOUT_INCLUDE_EXTENTS))
+                if (Allocated && (Query->Flags & QUERY_FILE_LAYOUT_INCLUDE_EXTENTS))
                 {
                     ULONG ExtentStart = NtfsLayoutWriteExtents(Writer, Attr, Query->BytesPerCluster);
                     if (!ExtentStart)

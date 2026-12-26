@@ -164,19 +164,19 @@ static HandlerItem HandlersList[] =
     { CreateNewMain, _T("createNew"), _T("Creates a new file of a specified size") },
     { FindBySidMain, _T("findBySID"), _T("Find a file by security identifier") },
     { LayoutMain, _T("layout"), _T("Query all the information available about the file") },
-    { QueryAllocRangesMain, _T("queryAllocRanges"), _T("Queries the allocated ranges for a file") },
-    { QueryCaseSensitiveInfoMain, _T("queryCaseSensitiveInfo"), _T("Queries the case sensitive information for a directory") },
-    { QueryEaMain, _T("queryEA"), _T("Queries Extended Attribute (EA) information for a file") },
-    { QueryExtentsMain, _T("queryExtents"), _T("Queries the extents for a file") },
+    { QueryAllocRangesMain, _T("queryAllocRanges"), _T("Query the allocated ranges for a file") },
+    { QueryCaseSensitiveInfoMain, _T("queryCaseSensitiveInfo"), _T("Query the case sensitive information for a directory") },
+    { QueryEaMain, _T("queryEA"), _T("Query the extended attributes (EA) information for a file") },
+    { QueryExtentsMain, _T("queryExtents"), _T("Query the extents for a file") },
     { QueryExtentsAndRefCountsMain, _T("queryExtentsAndRefCounts"), _T("Query the extents and their corresponding refcounts for a file") },
     { QueryFileIdMain, _T("queryFileID"), _T("Queries the file ID of the specified file") },
     { QueryFileNameByIdMain, _T("queryFileNameById"), _T("Displays a random link name for the file ID") },
     { QueryProcessesUsingMain, _T("queryProcessesUsing"), _T("Query the set of processes which have a file opened") },
     { QueryValidDataMain, _T("queryValidData"), _T("Queries the valid data length for a file") },
-    { SetCaseSensitiveInfoMain, _T("setCaseSensitiveInfo"), _T("Sets the case sensitive information for a directory") },
-    { SetShortNameMain, _T("setShortName"), _T("Sets the short name for a file") },
-    { SetValidDataMain, _T("setValidData"), _T("Sets the valid data length for a file") },
-    { SetZeroDataMain, _T("setZeroData"), _T("Sets the zero data for a file") },
+    { SetCaseSensitiveInfoMain, _T("setCaseSensitiveInfo"), _T("Set the case sensitive information for a directory") },
+    { SetShortNameMain, _T("setShortName"), _T("Set the short name for a file") },
+    { SetValidDataMain, _T("setValidData"), _T("Set the valid data length for a file") },
+    { SetZeroDataMain, _T("setZeroData"), _T("Set the zero data for a file") },
     { SetEofMain, _T("setEOF"), _T("Sets the end of file for an existing file") },
     { SetStrictlySequentialMain, _T("setStrictlySequential"), _T("Sets ReFS SMR file as strictly sequential") },
 };
@@ -962,14 +962,9 @@ LayoutMain(int argc, const TCHAR *argv[])
     else
         return LayoutMain(0, argv);
 
-    /* As on Windows 11, a volume root typed with its separator is refused; a bare drive names the current directory */
+    /* A bare drive names the current directory of that drive, as on Windows 11 */
     if (!GetFullPathName(Path, ARRAYSIZE(Full), Full, NULL) || !GetVolumePathName(Full, Root, ARRAYSIZE(Root)))
         return LastError();
-    if (!_tcsicmp(Path, Root))
-    {
-        PrintErrorMessage(ERROR_INVALID_NAME);
-        return 1;
-    }
     File = OpenTarget(Path, FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
     if (File == INVALID_HANDLE_VALUE)
         return 1;

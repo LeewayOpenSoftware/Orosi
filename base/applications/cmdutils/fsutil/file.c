@@ -961,10 +961,10 @@ LayoutMain(int argc, const TCHAR *argv[])
     else
         return LayoutMain(0, argv);
 
-    /* The volume root is no file to describe */
+    /* As on Windows 11, a volume root typed with its separator is refused; a bare drive names the current directory */
     if (!GetFullPathName(Path, ARRAYSIZE(Full), Full, NULL) || !GetVolumePathName(Full, Root, ARRAYSIZE(Root)))
         return LastError();
-    if (!_tcsicmp(Full, Root))
+    if (!_tcsicmp(Path, Root))
     {
         PrintErrorMessage(ERROR_INVALID_NAME);
         return 1;

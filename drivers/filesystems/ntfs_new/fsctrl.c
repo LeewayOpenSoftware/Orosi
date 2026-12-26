@@ -8,6 +8,8 @@
 
  #include "ntfspch.h"
 #include "expandcore.h"
+#include "layout.h"
+#include "findsid.h"
 
 #ifndef FSCTL_DELETE_EXTERNAL_BACKING
 #define FSCTL_DELETE_EXTERNAL_BACKING \
@@ -2601,9 +2603,21 @@ NtfsFsdFileSystemControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                 IrpSp);
                         break;
 
+                    case FSCTL_FIND_FILES_BY_SID:
+                        Irp->IoStatus.Status = NtfsFindFilesBySid(VolumeDeviceObject, Irp, IrpSp);
+                        break;
+
                     case FSCTL_QUERY_ALLOCATED_RANGES:
                         Irp->IoStatus.Status =
                             NtfsQueryAllocatedRanges(
+                                Irp,
+                                IrpSp);
+                        break;
+
+                    case FSCTL_QUERY_FILE_LAYOUT:
+                        Irp->IoStatus.Status =
+                            NtfsQueryFileLayout(
+                                VolumeDeviceObject,
                                 Irp,
                                 IrpSp);
                         break;

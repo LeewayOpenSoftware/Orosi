@@ -452,6 +452,9 @@ typedef struct _FCB
     ULONG UsnSourceInfo;
     /* Set by cleanup before it cancels this handle's waiting journal reads */
     BOOLEAN UsnCleanedUp;
+    /* Directory entries already searched by FSCTL_FIND_FILES_BY_SID on this handle */
+    ULONG FindSidNextEntry;
+    BOOLEAN FindSidStarted;
 
     // Used for file name information;
     UNICODE_STRING FileName;
@@ -465,6 +468,9 @@ typedef struct _FCB
 
     // One-based index used to resume IRP_MJ_QUERY_EA enumeration.
     ULONG EaIndex;
+    // Next MFT record FSCTL_QUERY_FILE_LAYOUT reports on this handle.
+    ULONGLONG LayoutNextRecord;
+    BOOLEAN LayoutStarted;
 
     // Consider moving, multiple files can point to the same stream in NTFS.
     PStreamContextBlock StreamCB;

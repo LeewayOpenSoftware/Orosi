@@ -145,6 +145,8 @@ list(APPEND SOURCE
     NtQueryEaFile.c
     NtQueryInformationFile.c
     FileProcessIds.c
+    FileLayout.c
+    FindFilesBySid.c
     NtQueryDirectoryFile.c
     NtQueryInformationProcess.c
     NtQueryInformationThread.c

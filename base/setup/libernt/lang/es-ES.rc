@@ -410,7 +410,7 @@ IDD_UPGRADEPAGE DIALOGEX 0, 0, 290, 160
 STYLE DS_SHELLFONT | DS_CONTROL | WS_CHILD
 FONT 8, "MS Shell Dlg"
 BEGIN
-    AUTORADIOBUTTON "&Upgrade: install this version and keep files, settings and apps", IDC_UPGRADE_KEEP, 0, 0, 290, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Actuali&zar: conservar archivos, configuración y aplicaciones", IDC_UPGRADE_KEEP, 0, 0, 290, 10, WS_GROUP | WS_TABSTOP
     COMBOBOX IDC_UPGRADE_LIST, 12, 14, 278, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "", IDC_UPGRADE_NEW, 0, 36, 290, 10, WS_GROUP | WS_TABSTOP
     AUTORADIOBUTTON "", IDC_UPGRADE_REPAIR, 0, 50, 290, 10, WS_GROUP | WS_TABSTOP
@@ -419,21 +419,21 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_UPGRADETITLE "Upgrade Orosi"
-    IDS_UPGRADESUBTITLE "Orosi is already installed on this computer."
-    IDS_UPGRADE_NEW_INSTALL "&Custom: install a new copy of Orosi (advanced)"
-    IDS_UPGRADE_NEW_COPY "&Don't upgrade: set up this copy of Orosi instead"
+    IDS_UPGRADETITLE "Actualizar Orosi"
+    IDS_UPGRADESUBTITLE "Orosi ya está instalado en este equipo."
+    IDS_UPGRADE_NEW_INSTALL "&Personalizada: instalar una copia nueva de Orosi (avanzado)"
+    IDS_UPGRADE_NEW_COPY "&No actualizar: configurar esta copia de Orosi en su lugar"
     IDS_UPGRADE_ENTRY "%s - %s"
-    IDS_UPGRADE_EARLIER "an earlier Orosi build"
-    IDS_UPGRADE_NOTE "Upgrade replaces the Orosi system files with this version and keeps your files, the apps you installed, the user accounts and the settings.\n\nThis version: %s"
-    IDS_UPGRADE_HIBERNATED "Orosi on %s is hibernated, so it cannot be upgraded safely. Start it, shut it down fully, then start Setup again."
-    IDS_UPGRADE_READYTITLE "Ready to upgrade"
-    IDS_UPGRADE_READYSUBTITLE "Review your choice. Setup starts upgrading Orosi when you click Upgrade."
-    IDS_UPGRADEBTN "&Upgrade"
-    IDS_READY_UPGRADE "Orosi on %s is upgraded from %s to %s."
-    IDS_READY_UPGRADE_KEEP "Your files, apps, user accounts and settings are kept. The Orosi system files, the registry entries of the system and the bootloader are replaced. No partition is created, deleted or formatted."
-    IDS_UPGRADE_PROCESSTITLE "Upgrading Orosi"
-    IDS_UPGRADE_PROCESSSUBTITLE "Setup replaces the system files, updates the registry and installs the bootloader. Your files, apps and settings are kept. This can take a few minutes."
+    IDS_UPGRADE_EARLIER "una compilación anterior de Orosi"
+    IDS_UPGRADE_NOTE "La actualización reemplaza los archivos de sistema de Orosi por esta versión y conserva sus archivos, las aplicaciones que instaló, las cuentas de usuario y la configuración.\n\nEsta versión: %s"
+    IDS_UPGRADE_HIBERNATED "Orosi en %s está hibernado, así que no se puede actualizar con seguridad. Inícielo, apáguelo por completo y vuelva a iniciar el programa de instalación."
+    IDS_UPGRADE_READYTITLE "Listo para actualizar"
+    IDS_UPGRADE_READYSUBTITLE "Revise su elección. El programa empieza a actualizar Orosi cuando haga clic en Actualizar."
+    IDS_UPGRADEBTN "Act&ualizar"
+    IDS_READY_UPGRADE "Orosi en %s se actualiza de %s a %s."
+    IDS_READY_UPGRADE_KEEP "Sus archivos, aplicaciones, cuentas de usuario y configuración se conservan. Se reemplazan los archivos de sistema de Orosi, las entradas del registro del sistema y el cargador de arranque. No se crea, elimina ni formatea ninguna partición."
+    IDS_UPGRADE_PROCESSTITLE "Actualizando Orosi"
+    IDS_UPGRADE_PROCESSSUBTITLE "El programa reemplaza los archivos de sistema, actualiza el registro e instala el cargador de arranque. Sus archivos, aplicaciones y configuración se conservan. Puede tardar unos minutos."
     IDS_UPGRADE_DONETITLE "Orosi se ha actualizado"
     IDS_UPGRADE_FINISH "Orosi se ha actualizado. Haga clic en Reiniciar y quite la memoria USB cuando la pantalla se ponga negra o aparezca el logotipo. El equipo iniciará entonces Orosi desde su propio disco.\n\nNo quite la memoria USB antes de hacer clic en Reiniciar.\nHaga clic en Posponer para salir y reiniciar el equipo más tarde."
     IDS_ABORTUPGRADE "Orosi no se ha actualizado. Sus archivos, aplicaciones y configuración se conservan.\n\nPara iniciar su Orosi, haga clic en Reiniciar ahora y quite la memoria USB cuando la pantalla se ponga negra. Haga clic en Quedarse para volver al programa de instalación."

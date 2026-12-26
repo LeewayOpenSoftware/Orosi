@@ -36,6 +36,77 @@ static NTSTATUS Query(HANDLE h, PCSTR What, T_FS_CONTROL *Control, ULONG Length)
     return Status;
 }
 
+/*
+ * Handles that are not the volume: a file of the volume opened for writing and the root opened for
+ * writing. Each sets the quota state back to Saved (or to what it reads, without a volume handle) and the
+ * label to its current value, so nothing changes if a set is allowed. Runs without a volume handle too,
+ * which is what a standard user has.
+ */
+static void OtherHandles(PCWSTR Root, T_FS_CONTROL Saved, BOOLEAN HaveSaved, HANDLE hRw)
+{
+    static const struct { PCSTR Name; BOOLEAN IsFile; DWORD Access; } Others[] =
+    {
+        { "temp file read write", TRUE, GENERIC_READ | GENERIC_WRITE },
+        { "root write data", FALSE, FILE_WRITE_DATA | FILE_READ_ATTRIBUTES },
+        { "root generic read write", FALSE, GENERIC_READ | GENERIC_WRITE },
+    };
+    WCHAR Temp[MAX_PATH], File[MAX_PATH], Label[MAX_PATH + 1] = L"";
+    UCHAR LabelBuffer[sizeof(FILE_FS_LABEL_INFORMATION) + MAX_PATH * sizeof(WCHAR)];
+    PFILE_FS_LABEL_INFORMATION LabelInfo = (PFILE_FS_LABEL_INFORMATION)LabelBuffer;
+    CHAR Name[64];
+    ULONG LabelLength, i;
+    T_FS_CONTROL Control;
+    IO_STATUS_BLOCK Iosb;
+    NTSTATUS Status;
+    HANDLE h;
+
+    if (!GetTempPathW(ARRAYSIZE(Temp), Temp) || towupper(Temp[0]) != towupper(Root[0]))
+        StringCchCopyW(Temp, ARRAYSIZE(Temp), Root);
+    StringCchPrintfW(File, ARRAYSIZE(File), L"%sfsci-probe.tmp", Temp);
+    GetVolumeInformationW(Root, Label, ARRAYSIZE(Label), NULL, NULL, NULL, NULL, 0);
+    LabelInfo->VolumeLabelLength = (ULONG)(wcslen(Label) * sizeof(WCHAR));
+    RtlCopyMemory(LabelInfo->VolumeLabel, Label, LabelInfo->VolumeLabelLength);
+    /* The label buffer is never shorter than the structure, also for an empty label */
+    LabelLength = max(FIELD_OFFSET(FILE_FS_LABEL_INFORMATION, VolumeLabel) + LabelInfo->VolumeLabelLength,
+                      (ULONG)sizeof(FILE_FS_LABEL_INFORMATION));
+
+    for (i = 0; i < ARRAYSIZE(Others); i++)
+    {
+        h = Others[i].IsFile ?
+            CreateFileW(File, Others[i].Access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                        CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL) :
+            OpenPath(Root, Others[i].Access);
+        if (h == INVALID_HANDLE_VALUE)
+        {
+            trace("%s: open failed %lu\n", Others[i].Name, GetLastError());
+            continue;
+        }
+        StringCchPrintfA(Name, sizeof(Name), "query through %s", Others[i].Name);
+        Query(h, Name, &Control, sizeof(Control));
+        /* The saved state again: harmless if the set is allowed */
+        if (!HaveSaved && NT_SUCCESS(Query(h, "saved through the handle", &Saved, sizeof(Saved))))
+            HaveSaved = TRUE;
+        if (!HaveSaved)
+            Saved = Control;
+        Control = Saved;
+        Status = NtSetVolumeInformationFile(h, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
+        trace("set through %s: 0x%lx\n", Others[i].Name, Status);
+        /* Windows 11: the quota settings change only through the volume */
+        ok(Status == STATUS_ACCESS_DENIED, "set through %s: 0x%lx\n", Others[i].Name, Status);
+        Status = NtSetVolumeInformationFile(h, &Iosb, LabelInfo,
+                                            LabelLength,
+                                            FileFsLabelInformation);
+        trace("label set through %s: 0x%lx\n", Others[i].Name, Status);
+        CloseHandle(h);
+    }
+    if (hRw == INVALID_HANDLE_VALUE)
+        return;
+    Status = NtSetVolumeInformationFile(hRw, &Iosb, LabelInfo,
+                                        LabelLength,
+                                        FileFsLabelInformation);
+    trace("label set through the volume: 0x%lx\n", Status);
+}
+
 START_TEST(FsControlInformation)
 {
     static const struct { PCSTR Name; DWORD Access; } Volume[] =
@@ -86,6 +157,11 @@ START_TEST(FsControlInformation)
     hRw = CreateFileW(Device, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (hRw == INVALID_HANDLE_VALUE)
     {
+        memset(&Saved, 0, sizeof(Saved));
+        OtherHandles(Root, Saved, FALSE, hRw);
+    }
+    if (hRw == INVALID_HANDLE_VALUE)
+    {
         skip("no volume handle for writing (%lu)\n", GetLastError());
         return;
     }
@@ -106,55 +182,8 @@ START_TEST(FsControlInformation)
     Control = Saved;
     Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control) - 1, FileFsControlInformation);
     trace("set short: 0x%lx\n", Status);
+    OtherHandles(Root, Saved, TRUE, hRw);
 
-    /* Handles that are not the volume: a file of the volume opened for writing, and the root opened for writing */
-    {
-        static const struct { PCSTR Name; BOOLEAN IsFile; DWORD Access; } Others[] =
-        {
-            { "temp file read write", TRUE, GENERIC_READ | GENERIC_WRITE },
-            { "root write data", FALSE, FILE_WRITE_DATA | FILE_READ_ATTRIBUTES },
-            { "root generic read write", FALSE, GENERIC_READ | GENERIC_WRITE },
-        };
-        WCHAR Temp[MAX_PATH], File[MAX_PATH], Label[MAX_PATH + 1] = L"";
-        UCHAR LabelBuffer[sizeof(FILE_FS_LABEL_INFORMATION) + MAX_PATH * sizeof(WCHAR)];
-        PFILE_FS_LABEL_INFORMATION LabelInfo = (PFILE_FS_LABEL_INFORMATION)LabelBuffer;
-        CHAR Name[64];
-
-        if (!GetTempPathW(ARRAYSIZE(Temp), Temp) || towupper(Temp[0]) != towupper(Root[0]))
-            StringCchCopyW(Temp, ARRAYSIZE(Temp), Root);
-        StringCchPrintfW(File, ARRAYSIZE(File), L"%sfsci-probe.tmp", Temp);
-        GetVolumeInformationW(Root, Label, ARRAYSIZE(Label), NULL, NULL, NULL, NULL, 0);
-        LabelInfo->VolumeLabelLength = (ULONG)(wcslen(Label) * sizeof(WCHAR));
-        RtlCopyMemory(LabelInfo->VolumeLabel, Label, LabelInfo->VolumeLabelLength);
-
-        for (i = 0; i < ARRAYSIZE(Others); i++)
-        {
-            h = Others[i].IsFile ?
-                CreateFileW(File, Others[i].Access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                            CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL) :
-                OpenPath(Root, Others[i].Access);
-            if (h == INVALID_HANDLE_VALUE)
-            {
-                trace("%s: open failed %lu\n", Others[i].Name, GetLastError());
-                continue;
-            }
-            StringCchPrintfA(Name, sizeof(Name), "query through %s", Others[i].Name);
-            Query(h, Name, &Control, sizeof(Control));
-            /* The saved state again: harmless if the set is allowed */
-            Control = Saved;
-            Status = NtSetVolumeInformationFile(h, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
-            trace("set through %s: 0x%lx\n", Others[i].Name, Status);
-            Status = NtSetVolumeInformationFile(h, &Iosb, LabelInfo,
-                                                FIELD_OFFSET(FILE_FS_LABEL_INFORMATION, VolumeLabel) + LabelInfo->VolumeLabelLength,
-                                                FileFsLabelInformation);
-            trace("label set through %s: 0x%lx\n", Others[i].Name, Status);
-            CloseHandle(h);
-        }
-        Status = NtSetVolumeInformationFile(hRw, &Iosb, LabelInfo,
-                                            FIELD_OFFSET(FILE_FS_LABEL_INFORMATION, VolumeLabel) + LabelInfo->VolumeLabelLength,
-                                            FileFsLabelInformation);
-        trace("label set through the volume: 0x%lx\n", Status);
-    }
     {
         /* Expected: the flags Windows 11 answers after each set, rebuild state (0x300) aside */
         static const struct { PCSTR Name; ULONG Flags; LONGLONG Threshold, Limit; ULONG Expected; } Sets[] =

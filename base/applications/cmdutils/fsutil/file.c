@@ -56,6 +56,7 @@ typedef struct
 } FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT;
 
 #define FileNameInfoClass          ((FILE_INFORMATION_CLASS)9)
+#define FileProcessIdsUsingFileInfoClass ((FILE_INFORMATION_CLASS)47)
 #define FileIdInfoClass            ((FILE_INFORMATION_CLASS)59)
 #define FileCaseSensitiveInfoClass ((FILE_INFORMATION_CLASS)71)
 #define FILE_REGION_USAGE_VALID_CACHED_DATA 0x00000001
@@ -81,6 +82,20 @@ typedef struct
     ULONG FileNameLength;
     WCHAR FileName[1];
 } FSUTIL_FILE_NAME_INFORMATION;
+
+/* FILE_PROCESS_IDS_USING_FILE_INFORMATION */
+typedef struct
+{
+    ULONG NumberOfProcessIdsInList;
+    ULONG_PTR ProcessIdList[1];
+} FSUTIL_PROCESS_IDS_USING_FILE;
+
+#ifndef STATUS_INFO_LENGTH_MISMATCH
+#define STATUS_INFO_LENGTH_MISMATCH ((NTSTATUS)0xC0000004L)
+#endif
+#ifndef PROCESS_QUERY_LIMITED_INFORMATION
+#define PROCESS_QUERY_LIMITED_INFORMATION 0x1000
+#endif
 
 typedef struct
 {
@@ -125,6 +140,7 @@ static HandlerProc QueryExtentsMain;
 static HandlerProc QueryExtentsAndRefCountsMain;
 static HandlerProc QueryFileIdMain;
 static HandlerProc QueryFileNameByIdMain;
+static HandlerProc QueryProcessesUsingMain;
 static HandlerProc QueryValidDataMain;
 static HandlerProc SetCaseSensitiveInfoMain;
 static HandlerProc SetStrictlySequentialMain;
@@ -143,6 +159,7 @@ static HandlerItem HandlersList[] =
     { QueryExtentsAndRefCountsMain, _T("queryExtentsAndRefCounts"), _T("Query the extents and their corresponding refcounts for a file") },
     { QueryFileIdMain, _T("queryFileID"), _T("Queries the file ID of the specified file") },
     { QueryFileNameByIdMain, _T("queryFileNameById"), _T("Displays a random link name for the file ID") },
+    { QueryProcessesUsingMain, _T("queryProcessesUsing"), _T("Query the set of processes which have a file opened") },
     { QueryValidDataMain, _T("queryValidData"), _T("Queries the valid data length for a file") },
     { SetCaseSensitiveInfoMain, _T("setCaseSensitiveInfo"), _T("Sets the case sensitive information for a directory") },
     { SetShortNameMain, _T("setShortName"), _T("Sets the short name for a file") },
@@ -508,7 +525,9 @@ QueryExtentsMain(int argc, const TCHAR *argv[])
 static int
 QueryExtentsAndRefCountsMain(int argc, const TCHAR *argv[])
 {
-    BYTE Buffer[sizeof(FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT) + 127 * 3 * sizeof(LARGE_INTEGER)];
+    DECLSPEC_ALIGN(8) BYTE Buffer[sizeof(FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT) + 127 * 3 * sizeof(LARGE_INTEGER)];
+    const DWORD Capacity = (sizeof(Buffer) - FIELD_OFFSET(FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT, Extents)) /
+                           sizeof(((FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT *)0)->Extents[0]);
     FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT *Extents = (FSUTIL_RETRIEVAL_POINTERS_AND_REFCOUNT *)Buffer;
     STARTING_VCN_INPUT_BUFFER Start;
     ULONGLONG StartVcn = 0, VcnCount = 0, EndVcn;
@@ -545,7 +564,8 @@ QueryExtentsAndRefCountsMain(int argc, const TCHAR *argv[])
         if ((!Ok && Error != ERROR_MORE_DATA) || Extents->ExtentCount == 0)
             break;
         Vcn = Extents->StartingVcn.QuadPart;
-        for (DWORD i = 0; i < Extents->ExtentCount && (ULONGLONG)Vcn < EndVcn; i++)
+        /* Never read past the buffer, whatever count the driver reports */
+        for (DWORD i = 0; i < min(Extents->ExtentCount, Capacity) && (ULONGLONG)Vcn < EndVcn; i++)
         {
             LONGLONG Next = Extents->Extents[i].NextVcn.QuadPart;
 
@@ -565,6 +585,112 @@ QueryExtentsAndRefCountsMain(int argc, const TCHAR *argv[])
     }
     if (!Printed)
         _ftprintf(stdout, _T("No extents match the specified range.\n"));
+    return 0;
+}
+
+typedef BOOL (WINAPI *FSUTIL_QUERY_IMAGE_NAME)(HANDLE, DWORD, LPWSTR, PDWORD);
+
+/* The full Win32 path of a process image, or an empty string when the process cannot be opened */
+static void
+ProcessImagePath(DWORD ProcessId, WCHAR *Path, DWORD Chars)
+{
+    static FSUTIL_QUERY_IMAGE_NAME QueryImageName;
+    HANDLE Process;
+    DWORD Length = Chars;
+
+    Path[0] = 0;
+    if (!QueryImageName)
+        QueryImageName = (FSUTIL_QUERY_IMAGE_NAME)GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "QueryFullProcessImageNameW");
+    if (!QueryImageName)
+        return;
+    Process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, ProcessId);
+    if (!Process)
+        return;
+    if (!QueryImageName(Process, 0, Path, &Length))
+        Path[0] = 0;
+    CloseHandle(Process);
+}
+
+/* The processes holding the file open; the file system leaves out the handle the query comes through */
+static int
+QueryProcessesUsingMain(int argc, const TCHAR *argv[])
+{
+    FSUTIL_PROCESS_IDS_USING_FILE *List = NULL;
+    ULONG Length = FIELD_OFFSET(FSUTIL_PROCESS_IDS_USING_FILE, ProcessIdList) + 64 * sizeof(ULONG_PTR);
+    IO_STATUS_BLOCK Iosb;
+    NTSTATUS Status;
+    HANDLE Handle;
+    BOOL Csv = FALSE;
+    ULONG i, Tries;
+
+    if (argc > 1 && !_tcsicmp(argv[1], _T("/C")))
+    {
+        Csv = TRUE;
+        argc--;
+        argv++;
+    }
+    if (argc < 2 || !_tcscmp(argv[1], _T("/?")))
+    {
+        _ftprintf(stdout, _T("Usage: fsutil file queryProcessesUsing [/C] <file/directory name>\n\n")
+                          _T("<Flags>\n")
+                          _T("  /C : Output in CSV format\n\n")
+                          _T("Eg: fsutil file queryProcessesUsing /C c:\\foo.txt\n"));
+        return 1;
+    }
+
+    Handle = OpenTarget(argv[1], FILE_READ_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS);
+    if (Handle == INVALID_HANDLE_VALUE)
+        return 1;
+    /* Grow the list to the length the file system asks for; processes may come and go meanwhile */
+    for (Tries = 0; Tries < 8; Tries++)
+    {
+        List = HeapAlloc(GetProcessHeap(), 0, Length);
+        if (!List)
+        {
+            Status = STATUS_NO_MEMORY;
+            break;
+        }
+        Status = NtQueryInformationFile(Handle, &Iosb, List, Length, FileProcessIdsUsingFileInfoClass);
+        if (Status != STATUS_INFO_LENGTH_MISMATCH)
+            break;
+        HeapFree(GetProcessHeap(), 0, List);
+        List = NULL;
+        Length = max(Length * 2, (ULONG)Iosb.Information + 16 * sizeof(ULONG_PTR));
+    }
+    CloseHandle(Handle);
+    if (!NT_SUCCESS(Status))
+    {
+        if (List)
+            HeapFree(GetProcessHeap(), 0, List);
+        return StatusError(Status);
+    }
+
+    if (List->NumberOfProcessIdsInList == 0)
+    {
+        _ftprintf(stdout, _T("\"%s\" is not found to be opened by any processes.\n"), argv[1]);
+    }
+    else
+    {
+        ULONG Count = min(List->NumberOfProcessIdsInList,
+                          (Length - FIELD_OFFSET(FSUTIL_PROCESS_IDS_USING_FILE, ProcessIdList)) / sizeof(ULONG_PTR));
+        WCHAR Path[MAX_PATH];
+
+        if (Csv)
+            _ftprintf(stdout, _T("PID,Image Path\n"));
+        else
+            _ftprintf(stdout, _T("\"%s\" is opened by the following process(es):\n         PID  Image Path\n"), argv[1]);
+        for (i = 0; i < Count; i++)
+        {
+            DWORD Pid = (DWORD)List->ProcessIdList[i];
+
+            ProcessImagePath(Pid, Path, ARRAYSIZE(Path));
+            if (Csv)
+                _ftprintf(stdout, _T("%lu,%ls\n"), Pid, Path);
+            else
+                _ftprintf(stdout, _T("%12lu  %ls\n"), Pid, Path);
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, List);
     return 0;
 }
 

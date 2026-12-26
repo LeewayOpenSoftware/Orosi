@@ -62,6 +62,16 @@ FatLogOf(
     IN ULONG Value
     );
 
+VOID
+FatNoteFatStored(
+    IN PVCB Vcb,
+    IN LBO StartSectorLbo,
+    IN LBO FinalSectorLbo,
+    IN ULONG SectorSize,
+    IN PBCB SavedBcbs[][2],
+    IN ULONG BcbCount
+    );
+
 //
 //  Note that the KdPrint below will ONLY fire when the assert does. Leave it
 //  alone.
@@ -604,7 +614,16 @@ Return Value:
     //  And remove all the runs in the dirty fat Mcb
     //
 
-    FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb, 0, 0xFFFFFFFF );
+    ExAcquireFastMutex( &Vcb->DirtyFatMcbMutex );
+
+    _SEH2_TRY {
+
+        FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb, 0, 0xFFFFFFFF );
+
+    } _SEH2_FINALLY {
+
+        ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+    } _SEH2_END;
 
     DebugTrace(-1, Dbg, "FatTearDownAllocationSupport -> (VOID)\n", 0);
 
@@ -3935,7 +3954,7 @@ Arguments:
 
             Lbo = OffsetIntoVolumeFile & ~(SectorSize - 1);
 
-            FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize);
+            FatAddDirtyFat( Vcb, Lbo, SectorSize );
 
             //
             //  If the entry started on the last byte of the sector, it continues
@@ -3950,7 +3969,7 @@ Arguments:
 
                 Lbo += SectorSize;
 
-                FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize );
+                FatAddDirtyFat( Vcb, Lbo, SectorSize );
             }
 
             //
@@ -3966,6 +3985,17 @@ Arguments:
 
             FatUnlockFreeClusterBitMap( Vcb );
             ReleaseMutex = FALSE;
+
+            {
+                PBCB Stored[1][2] = { { Bcb, NULL } };
+
+                FatNoteFatStored( Vcb,
+                                  OffsetIntoVolumeFile & ~(SectorSize - 1),
+                                  (OffsetIntoVolumeFile + 1) & ~(SectorSize - 1),
+                                  SectorSize,
+                                  Stored,
+                                  1 );
+            }
 
         } else if (Vcb->AllocationSupport.FatIndexBitSize == 32) {
 
@@ -3996,7 +4026,7 @@ Arguments:
 
             Lbo = OffsetIntoVolumeFile & ~(SectorSize - 1);
 
-            FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize);
+            FatAddDirtyFat( Vcb, Lbo, SectorSize );
 
             //
             //  Store the FatEntry to the pinned page.
@@ -4016,6 +4046,12 @@ Arguments:
             } else {
 
                 *PinnedFatEntry32 = FatEntry;
+            }
+
+            {
+                PBCB Stored[1][2] = { { Bcb, NULL } };
+
+                FatNoteFatStored( Vcb, Lbo, Lbo, SectorSize, Stored, 1 );
             }
 
 #ifdef ALPHA
@@ -4052,7 +4088,7 @@ Arguments:
 
             Lbo = OffsetIntoVolumeFile & ~(SectorSize - 1);
 
-            FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize);
+            FatAddDirtyFat( Vcb, Lbo, SectorSize );
 
             //
             //  Store the FatEntry to the pinned page.
@@ -4067,6 +4103,12 @@ Arguments:
 #endif // ALPHA
 
             *PinnedFatEntry = (USHORT)FatEntry;
+
+            {
+                PBCB Stored[1][2] = { { Bcb, NULL } };
+
+                FatNoteFatStored( Vcb, Lbo, Lbo, SectorSize, Stored, 1 );
+            }
 
 #ifdef ALPHA
             FatUnlockFreeClusterBitMap( Vcb );
@@ -4273,7 +4315,7 @@ Return Value:
 
             for (Lbo = StartSectorLbo; Lbo <= FinalSectorLbo; Lbo += SectorSize) {
 
-                FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize );
+                FatAddDirtyFat( Vcb, Lbo, SectorSize );
             }
 
             //
@@ -4305,6 +4347,8 @@ Return Value:
 
             FatUnlockFreeClusterBitMap( Vcb );
             ReleaseMutex = FALSE;
+
+            FatNoteFatStored( Vcb, StartSectorLbo, FinalSectorLbo, SectorSize, SavedBcbs, COUNTSAVEDBCBS );
 
         } else if (Vcb->AllocationSupport.FatIndexBitSize == 32) {
 
@@ -4373,7 +4417,7 @@ Return Value:
 
                 for (Lbo = StartSectorLbo; Lbo <= FinalSectorLbo; Lbo += SectorSize) {
 
-                    FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO)Lbo, Lbo, SectorSize );
+                    FatAddDirtyFat( Vcb, Lbo, SectorSize );
                 }
 
                 //
@@ -4424,6 +4468,8 @@ Return Value:
                 FatUnlockFreeClusterBitMap( Vcb );
                 ReleaseMutex = FALSE;
 #endif // ALPHA
+
+                FatNoteFatStored( Vcb, StartSectorLbo, FinalSectorLbo, SectorSize, SavedBcbs, COUNTSAVEDBCBS );
 
                 {
                     ULONG i;
@@ -4519,7 +4565,7 @@ Return Value:
 
             for (Lbo = StartSectorLbo; Lbo <= FinalSectorLbo; Lbo += SectorSize) {
 
-                FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, SectorSize );
+                FatAddDirtyFat( Vcb, Lbo, SectorSize );
             }
 
             //
@@ -4572,6 +4618,8 @@ Return Value:
             FatUnlockFreeClusterBitMap( Vcb );
             ReleaseMutex = FALSE;
 #endif // ALPHA
+
+            FatNoteFatStored( Vcb, StartSectorLbo, FinalSectorLbo, SectorSize, SavedBcbs, COUNTSAVEDBCBS );
         }
 
     } _SEH2_FINALLY {
@@ -5292,3 +5340,52 @@ Return Value:
     } _SEH2_END;
 }
 
+
+/* Records the FAT sectors whose entries were just stored and dirties their pages again. They were
+ * recorded before the store too, but a write of the volume file that ran during the store may have
+ * sent the old entries and taken the sectors out of DirtyFatMcb. Recording first and dirtying second
+ * makes the next write of those pages carry the new entries. */
+VOID
+FatNoteFatStored(
+    IN PVCB Vcb,
+    IN LBO StartSectorLbo,
+    IN LBO FinalSectorLbo,
+    IN ULONG SectorSize,
+    IN PBCB SavedBcbs[][2],
+    IN ULONG BcbCount
+    )
+{
+    LBO Lbo;
+    ULONG i;
+
+    for (Lbo = StartSectorLbo; Lbo <= FinalSectorLbo; Lbo += SectorSize) {
+
+        FatAddDirtyFat( Vcb, Lbo, SectorSize );
+    }
+
+    for (i = 0; (i < BcbCount) && (SavedBcbs[i][0] != NULL); i++) {
+
+        CcSetDirtyPinnedData( SavedBcbs[i][0], NULL );
+    }
+}
+
+
+/* Marks FAT sectors dirty; the dirty FAT Mcb changes only under its mutex. */
+VOID
+FatAddDirtyFat (
+    IN PVCB Vcb,
+    IN LBO Lbo,
+    IN ULONG ByteCount
+    )
+{
+    ExAcquireFastMutex( &Vcb->DirtyFatMcbMutex );
+
+    _SEH2_TRY {
+
+        FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb, (VBO) Lbo, Lbo, ByteCount );
+
+    } _SEH2_FINALLY {
+
+        ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+    } _SEH2_END;
+}

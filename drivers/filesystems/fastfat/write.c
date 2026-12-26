@@ -565,13 +565,6 @@ Return Value:
         }
 
         //
-        //  Assert an even number of entries in the Mcb, an odd number would
-        //  mean that the Mcb is corrupt.
-        //
-
-        NT_ASSERT( (FsRtlNumberOfRunsInLargeMcb( &Vcb->DirtyFatMcb ) & 1) == 0);
-
-        //
         //  We need to skip over any clean sectors at the start of the write.
         //
         //  Also check the two cases where there are no dirty fats in the
@@ -584,6 +577,19 @@ Return Value:
         //         desired write range.
         //
 
+        //
+        //  The walk of the dirty runs and their removal below see one state of the Mcb.
+        //
+
+        ExAcquireFastMutex( &Vcb->DirtyFatMcbMutex );
+
+        //
+        //  Assert an even number of entries in the Mcb, an odd number would
+        //  mean that the Mcb is corrupt.
+        //
+
+        NT_ASSERT( (FsRtlNumberOfRunsInLargeMcb( &Vcb->DirtyFatMcb ) & 1) == 0);
+
         if (!FatLookupMcbEntry( Vcb, &Vcb->DirtyFatMcb,
                                 StartingVbo,
                                 &DirtyLbo,
@@ -591,6 +597,8 @@ Return Value:
                                 NULL )
 
           || ( (DirtyLbo == 0) && (DirtyByteCount >= ByteCount) ) ) {
+
+            ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
 
             DebugTrace(0, DEBUG_TRACE_DEBUG_HOOKS,
                        "No dirty fat sectors in the write range.\n", 0);
@@ -755,6 +763,27 @@ Return Value:
         RaiseIosb.Information = ByteCount;
 
         //
+        //  Take the sectors out of the dirty fat Mcb before they are written, not after.  A fat
+        //  entry stored while the write is under way records its sector again once it is stored,
+        //  and that record must survive this write; a failed write puts the sectors back.
+        //
+
+        _SEH2_TRY {
+
+            FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
+                               StartingDirtyVbo,
+                               WriteLength );
+
+        } _SEH2_FINALLY {
+
+            //
+            //  The removal can raise when the Mcb cannot grow; the sectors then simply stay dirty.
+            //
+
+            ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+        } _SEH2_END;
+
+        //
         //  Loop through all the fats, setting up a multiple async to
         //  write them all.  If there are more than FAT_MAX_PARALLEL_IOS
         //  then we do several muilple asyncs.
@@ -806,6 +835,11 @@ Return Value:
                 if (IoRuns != StackIoRuns) {
 
                     ExFreePool( IoRuns );
+                }
+
+                if (_SEH2_AbnormalTermination()) {
+
+                    FatAddDirtyFat( Vcb, StartingDirtyVbo, WriteLength );
                 }
             } _SEH2_END;
 
@@ -861,13 +895,9 @@ Return Value:
 
         Irp->IoStatus = RaiseIosb;
 
-        if ( NT_SUCCESS( Status = Irp->IoStatus.Status )) {
+        if ( !NT_SUCCESS( Status = Irp->IoStatus.Status )) {
 
-            FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                               StartingDirtyVbo,
-                               WriteLength );
-
-        } else {
+            FatAddDirtyFat( Vcb, StartingDirtyVbo, WriteLength );
 
             FatNormalizeAndRaiseStatus( IrpContext, Status );
         }

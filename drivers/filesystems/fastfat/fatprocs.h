@@ -181,6 +181,13 @@ FatRemoveMcbEntry (
     IN ULONG SectorCount
     );
 
+VOID
+FatAddDirtyFat (
+    IN PVCB Vcb,
+    IN LBO Lbo,
+    IN ULONG ByteCount
+    );
+
 
 //
 //  File access check routine, implemented in AcChkSup.c

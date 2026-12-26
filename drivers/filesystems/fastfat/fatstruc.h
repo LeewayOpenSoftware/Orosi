@@ -373,6 +373,12 @@ typedef struct _VCB {
     LARGE_MCB DirtyFatMcb;
 
     //
+    //  Serializes every change and every walk of the DirtyFatMcb; held only around Mcb calls.
+    //
+
+    FAST_MUTEX DirtyFatMcbMutex;
+
+    //
     //  The following MCB contains a list of all the bad clusters on the volume.
     //  It is empty until the first time the bad sectors on the volume are queried
     //  by calling FSCTL_GET_RETRIEVAL_POINTERS with a volume handle.

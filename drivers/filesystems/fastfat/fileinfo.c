@@ -2667,8 +2667,7 @@ Return Value:
                 TmpChar = LocalBuffer[0];
                 LocalBuffer[0] = TmpChar;
 
-                FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                                FatReservedBytes( &Vcb->Bpb ),
+                FatAddDirtyFat( Vcb,
                                 FatReservedBytes( &Vcb->Bpb ),
                                 Vcb->Bpb.BytesPerSector );
 

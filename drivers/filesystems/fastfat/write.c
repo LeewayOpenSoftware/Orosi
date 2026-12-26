@@ -768,11 +768,20 @@ Return Value:
         //  and that record must survive this write; a failed write puts the sectors back.
         //
 
-        FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                           StartingDirtyVbo,
-                           WriteLength );
+        _SEH2_TRY {
 
-        ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+            FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
+                               StartingDirtyVbo,
+                               WriteLength );
+
+        } _SEH2_FINALLY {
+
+            //
+            //  The removal can raise when the Mcb cannot grow; the sectors then simply stay dirty.
+            //
+
+            ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+        } _SEH2_END;
 
         //
         //  Loop through all the fats, setting up a multiple async to

@@ -615,8 +615,15 @@ Return Value:
     //
 
     ExAcquireFastMutex( &Vcb->DirtyFatMcbMutex );
-    FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb, 0, 0xFFFFFFFF );
-    ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+
+    _SEH2_TRY {
+
+        FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb, 0, 0xFFFFFFFF );
+
+    } _SEH2_FINALLY {
+
+        ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+    } _SEH2_END;
 
     DebugTrace(-1, Dbg, "FatTearDownAllocationSupport -> (VOID)\n", 0);
 

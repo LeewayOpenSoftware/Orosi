@@ -1445,6 +1445,8 @@ typedef struct NtfsCheckResult
      * first broken invariant), and indexes it skipped as too large. */
     UINT64 ShapeFiles;
     UINT64 ShapeSkippedIndexes;
+    /* Entries a check without repair found readable but not in the form Windows writes. */
+    UINT64 CorrectableEntries;
 } NtfsCheckResult, *PNtfsCheckResult;
 
 typedef void (*PNtfsCheckCallback)(

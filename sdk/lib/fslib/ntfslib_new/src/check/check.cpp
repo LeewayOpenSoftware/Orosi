@@ -2506,6 +2506,8 @@ VolumeCheck::CheckAttributeLists()
         if (NT_SUCCESS(File->NormalizeAttributeList(FALSE, &Dropped)) && Dropped)
         {
             Event(NtfsCheckAttributeListOffsetBad, Number, Dropped);
+            if (!RepairRecords)
+                Out->CorrectableEntries += Dropped;
             if (RepairRecords && NT_SUCCESS(File->NormalizeAttributeList(TRUE, &Dropped)))
             {
                 Out->RepairedAttributeLists++;

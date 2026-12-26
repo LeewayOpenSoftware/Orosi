@@ -267,9 +267,9 @@ NtfsSetQuotaControl(
         return STATUS_INFO_LENGTH_MISMATCH;
     if (!VolCB || !VolCB->DiskVolume)
         return STATUS_INVALID_PARAMETER;
-    /* The quota settings belong to the volume: only a handle to the volume itself may change them */
+    /* The quota settings belong to the volume: only a handle to the volume itself may change them, as on Windows 11 */
     if (!FileCB || !FileCB->IsVolumeOpen)
-        return STATUS_INVALID_PARAMETER;
+        return STATUS_ACCESS_DENIED;
     if (NtfsVolumeIsReadOnly(VolCB->DiskVolume))
         return STATUS_MEDIA_WRITE_PROTECTED;
     if (Info->FileSystemControlFlags & (FILE_VC_QUOTA_TRACK | FILE_VC_QUOTA_ENFORCE))

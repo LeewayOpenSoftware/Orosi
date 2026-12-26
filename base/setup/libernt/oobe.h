@@ -15,7 +15,10 @@ typedef struct _OOBE_APP
     WCHAR Arguments[256];
     WCHAR Signer[128];
     WCHAR Sha256[65];
+    WCHAR PackageName[65];
+    WCHAR Directory[MAX_PATH];
     ULONG SpaceMb;
+    BOOL Package;
     BOOL Msi;
     BOOL Present;
     BOOL Unattended;

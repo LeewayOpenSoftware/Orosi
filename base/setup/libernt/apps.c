@@ -37,6 +37,18 @@ BOOL OobeInstallDrivers = TRUE;
 
 #define OOBE_DRIVERS_ROW ((LPARAM)-1)
 
+static VOID
+LoadOptionalPackages(
+    _Inout_ POOBE_APP* Items,
+    _Inout_ PULONG Count,
+    _In_ BOOL IncludePresent);
+
+static DWORD
+PackageInstallEntry(
+    _In_ PCWSTR Name,
+    _In_ PCWSTR Directory,
+    _In_ PCWSTR Hash);
+
 static PCWSTR
 GetArchitectureName(VOID)
 {
@@ -113,7 +125,11 @@ LoadOobeApps(
 
     hInf = SetupOpenInfFileW(Path, NULL, INF_STYLE_WIN4, NULL);
     if (hInf == INVALID_HANDLE_VALUE)
-        return 0;
+    {
+        LoadOptionalPackages(&Items, &Count, IncludePresent);
+        *Apps = Items;
+        return Count;
+    }
 
     StringCchPrintfW(Section, ARRAYSIZE(Section), L"Apps.%s", GetArchitectureName());
     if (SetupFindFirstLineW(hInf, Section, NULL, &Context))
@@ -167,6 +183,7 @@ LoadOobeApps(
     }
 
     SetupCloseInfFile(hInf);
+    LoadOptionalPackages(&Items, &Count, IncludePresent);
     *Apps = Items;
     return Count;
 }
@@ -250,7 +267,8 @@ FillAppList(
         Item.lParam = Index;
         Item.iItem = ListView_InsertItem(hList, &Item);
         ListView_SetItemText(hList, Item.iItem, 1,
-                             (PWSTR)GetUrlHost(OobeApps[Index].Url, Text, ARRAYSIZE(Text)));
+                             OobeApps[Index].Package ? OobeApps[Index].Directory
+                                                     : (PWSTR)GetUrlHost(OobeApps[Index].Url, Text, ARRAYSIZE(Text)));
         ListView_SetCheckState(hList, Item.iItem, OobeApps[Index].Selected);
     }
 
@@ -744,6 +762,15 @@ InstallOobeApp(
     {
         DPRINT1("Component %S needs %lu MB, drive has %I64u MB free\n", App->Name, App->SpaceMb, FreeMb);
         App->Result = ERROR_DISK_FULL;
+        return App->Result;
+    }
+
+    if (App->Package)
+    {
+        SetProgressText(Progress->hwndActivity, IDS_OOBE_INSTALLING, App->Name);
+        SetWindowTextW(Progress->hwndItem, L"");
+        App->Result = PackageInstallEntry(App->PackageName, App->Directory, App->Sha256);
+        DPRINT1("Package %S finished with %lu\n", App->PackageName, App->Result);
         return App->Result;
     }
 
@@ -1299,7 +1326,7 @@ PackageRemoveImageCopy(
     PackageLog(Name, L"the image's copy of the package was removed", 0);
 }
 
-static VOID
+static DWORD
 PackageInstallEntry(
     _In_ PCWSTR Name,
     _In_ PCWSTR Directory,
@@ -1311,28 +1338,28 @@ PackageInstallEntry(
     if (!PackageNameOk(Name) || !PackageDirectoryOk(Directory) || wcslen(Hash) != 64)
     {
         PackageLog(Name, L"entry refused (name, directory or hash not acceptable)", 0);
-        return;
+        return ERROR_INVALID_PARAMETER;
     }
     if (PackageRecorded(Name))
     {
         PackageLog(Name, L"already installed", 0);
-        return;
+        return ERROR_SUCCESS;
     }
     if (!GetWindowsDirectoryW(Staging, ARRAYSIZE(Staging)) ||
         FAILED(StringCchCatW(Staging, ARRAYSIZE(Staging), L"\\SetupPackages\\")) ||
         FAILED(StringCchCatW(Staging, ARRAYSIZE(Staging), Name)))
-        return;
+        return ERROR_BUFFER_OVERFLOW;
     /* the tree below Staging is deleted as SYSTEM: it must be exactly one level below SetupPackages */
     if (wcsstr(Name, L"\\") || wcsstr(Name, L"/") || _wcsicmp(wcsrchr(Staging, L'\\') + 1, Name) != 0)
     {
         PackageLog(Name, L"entry refused (staging path)", 0);
-        return;
+        return ERROR_INVALID_PARAMETER;
     }
     if (!PackageStage(Name, Directory, Hash, Staging))
     {
         PackageLog(Name, L"not installed: verification failed", 0);
         PackageRemoveTree(Staging);
-        return;
+        return (DWORD)TRUST_E_NOSIGNATURE;
     }
     Result = PackageRun(Name, Staging);
     PackageLog(Name, L"install.cmd finished with", Result);
@@ -1342,6 +1369,7 @@ PackageInstallEntry(
         PackageRemoveImageCopy(Name, Directory);
     }
     PackageRemoveTree(Staging);
+    return Result;
 }
 
 /* "directory|sha256" or, in Packages.lst, "name|directory|sha256" */
@@ -1359,6 +1387,78 @@ PackageSplit(
     *Directory = PackageTrim(Text);
     *Hash = PackageTrim(Bar);
     return TRUE;
+}
+
+static VOID
+LoadOptionalPackages(
+    _Inout_ POOBE_APP* Items,
+    _Inout_ PULONG Count,
+    _In_ BOOL IncludePresent)
+{
+    WCHAR Path[MAX_PATH];
+    PWSTR List, Cursor, Line;
+    POOBE_APP NewItems, App;
+
+    if (!GetWindowsDirectoryW(Path, ARRAYSIZE(Path)) ||
+        FAILED(StringCchCatW(Path, ARRAYSIZE(Path), L"\\Setup\\OptionalPackages.lst")))
+        return;
+    List = PackageReadText(Path);
+    if (!List)
+        return;
+    Cursor = List;
+    while ((Line = PackageNextLine(&Cursor)) != NULL)
+    {
+        PWSTR Fields[4], Bar;
+        ULONG Field;
+        BOOL Present;
+
+        Fields[0] = PackageTrim(Line);
+        if (!*Fields[0] || *Fields[0] == L'#')
+            continue;
+        for (Field = 1; Field < ARRAYSIZE(Fields); Field++)
+        {
+            Bar = wcschr(Fields[Field - 1], L'|');
+            if (!Bar)
+                break;
+            *Bar++ = UNICODE_NULL;
+            Fields[Field] = Bar;
+        }
+        if (Field != ARRAYSIZE(Fields))
+            continue;
+        for (Field = 0; Field < ARRAYSIZE(Fields); Field++)
+            Fields[Field] = PackageTrim(Fields[Field]);
+        if (!PackageNameOk(Fields[0]) || !PackageDirectoryOk(Fields[1]) || wcslen(Fields[2]) != 64 || !*Fields[3])
+        {
+            DPRINT1("Optional package line %S refused\n", Fields[0]);
+            continue;
+        }
+        Present = PackageRecorded(Fields[0]);
+        if (Present && !IncludePresent)
+            continue;
+        if (!Present && GetFileAttributesW(Fields[1]) == INVALID_FILE_ATTRIBUTES)
+            continue;
+
+        NewItems = *Items ? HeapReAlloc(ProcessHeap, HEAP_ZERO_MEMORY, *Items, (*Count + 1) * sizeof(**Items))
+                          : HeapAlloc(ProcessHeap, HEAP_ZERO_MEMORY, sizeof(**Items));
+        if (!NewItems)
+            break;
+        *Items = NewItems;
+        App = &(*Items)[*Count];
+        if (FAILED(StringCchCopyW(App->PackageName, ARRAYSIZE(App->PackageName), Fields[0])) ||
+            FAILED(StringCchCopyW(App->Directory, ARRAYSIZE(App->Directory), Fields[1])) ||
+            FAILED(StringCchCopyW(App->Sha256, ARRAYSIZE(App->Sha256), Fields[2])) ||
+            FAILED(StringCchCopyW(App->Name, ARRAYSIZE(App->Name), Fields[3])))
+        {
+            ZeroMemory(App, sizeof(*App));
+            continue;
+        }
+        App->Package = TRUE;
+        App->Present = Present;
+        App->Selected = FALSE;
+        App->Result = ERROR_SUCCESS;
+        (*Count)++;
+    }
+    HeapFree(ProcessHeap, 0, List);
 }
 
 VOID

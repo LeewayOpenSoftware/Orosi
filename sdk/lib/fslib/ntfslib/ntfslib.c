@@ -744,7 +744,7 @@ NtfsCheckReport(
             break;
         case NtfsCheckAttributeListOffsetBad:
             NtfsFormatReport(Check->Callback,
-                             "%I64u attribute list entries in file %I64X have an incorrect name offset.\n",
+                             "The name offset of %I64u attribute list entries in file %I64X would be corrected.\n",
                              Argument2, Argument1);
             break;
         case NtfsCheckAttributeListOffsetFixed:
@@ -1230,6 +1230,8 @@ NtfsChkdsk(
         *ExitStatus = FMIFS_CHKDSK_STATUS(FMIFS_CHKDSK_RELOADED | (Repaired ? FMIFS_CHKDSK_REPAIRED : 0));
     else if (FixErrors && !Locked)
         *ExitStatus = FMIFS_CHKDSK_STATUS(FMIFS_CHKDSK_NOT_LOCKED);
+    else if (!FixErrors && Result.CorrectableEntries)
+        *ExitStatus = FMIFS_CHKDSK_STATUS(FMIFS_CHKDSK_CORRECTIONS);
     else
         *ExitStatus = (ULONG)STATUS_SUCCESS;
     return TRUE;

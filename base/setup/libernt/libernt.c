@@ -193,6 +193,7 @@ CheckUpgradeVolume(
     PVOLINFO Volume = &InstallVolume->Info;
     BOOL IsNtfs = _wcsicmp(Volume->FileSystem, L"NTFS") == 0;
     BOOL Dirty = IsVolumeMarkedDirty(Volume->DeviceName);
+    BOOL Correct = FALSE;
     NTSTATUS Status = STATUS_SUCCESS;
 
     *Repaired = FALSE;
@@ -206,7 +207,13 @@ CheckUpgradeVolume(
         Status = ChkdskPartition(InstallPartition, FALSE, FALSE, FALSE, FALSE, ChkdskCallback);
         DPRINT1("Check of %S: 0x%08lx, dirty %d\n", Volume->DeviceName, Status, Dirty);
     }
-    if (Status == STATUS_SUCCESS && !Dirty)
+    if (Status == (NTSTATUS)FMIFS_CHKDSK_STATUS(FMIFS_CHKDSK_CORRECTIONS))
+    {
+        DPRINT1("Check of %S found only entries to rewrite in canonical form; correcting them\n", Volume->DeviceName);
+        Correct = TRUE;
+        Status = STATUS_SUCCESS;
+    }
+    if (Status == STATUS_SUCCESS && !Dirty && !Correct)
         return TRUE;
 
     /* A volume that is only marked dirty goes through here too: this clears the mark */

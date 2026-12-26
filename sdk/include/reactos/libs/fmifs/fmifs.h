@@ -217,14 +217,16 @@ SetLabel(
  * ExitStatus of a check that ran to its end: STATUS_SUCCESS, or a success code with these flags.
  * RELOADED: the volume was dismounted, so file objects opened before the check are stale.
  * NOT_LOCKED: repairs were wanted, but the volume is in use; no problems were found.
+ * CORRECTIONS: a check without repairs found no problems, only data a repair would rewrite in canonical form.
  */
 #define FMIFS_CHKDSK_RELOADED       0x1UL
 #define FMIFS_CHKDSK_REPAIRED       0x2UL
 #define FMIFS_CHKDSK_PROBLEMS_LEFT  0x4UL
 #define FMIFS_CHKDSK_NOT_LOCKED     0x8UL
+#define FMIFS_CHKDSK_CORRECTIONS    0x10UL
 #define FMIFS_CHKDSK_STATUS(Flags)  (0x60000000UL | (Flags))
 #define FMIFS_CHKDSK_HAS(Status, Flag) \
-    (((ULONG)(Status) & ~0xFUL) == 0x60000000UL && ((ULONG)(Status) & (Flag)) != 0)
+    (((ULONG)(Status) & ~0x1FUL) == 0x60000000UL && ((ULONG)(Status) & (Flag)) != 0)
 
 typedef BOOLEAN
 (NTAPI *PULIB_CHKDSK)(

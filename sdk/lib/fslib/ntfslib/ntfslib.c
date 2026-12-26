@@ -744,7 +744,7 @@ NtfsCheckReport(
             break;
         case NtfsCheckAttributeListOffsetBad:
             NtfsFormatReport(Check->Callback,
-                             "%I64u attribute list entries in file %I64X have an incorrect name offset.\n",
+                             "The name offset of %I64u attribute list entries in file %I64X would be corrected.\n",
                              Argument2, Argument1);
             break;
         case NtfsCheckAttributeListOffsetFixed:

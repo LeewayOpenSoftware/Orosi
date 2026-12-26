@@ -319,6 +319,7 @@ private:
             Kind != NtfsCheckRecordKept &&
             Kind != NtfsCheckAttributeListRebuilt && Kind != NtfsCheckClusterRangeNotRepaired &&
             Kind != NtfsCheckBitmapRepairDeferred && Kind != NtfsCheckAttributeListOffsetFixed &&
+            Kind != NtfsCheckAttributeListOffsetBad &&
             Kind != NtfsCheckAttributeDeleted && Kind != NtfsCheckAttributesTruncated &&
             Kind != NtfsCheckDamagedFileName && Kind != NtfsCheckIndexFileMade &&
             Kind != NtfsCheckUsnCleared && Kind != NtfsCheckObjectIdDeleted &&
@@ -2507,7 +2508,6 @@ VolumeCheck::CheckAttributeLists()
             Event(NtfsCheckAttributeListOffsetBad, Number, Dropped);
             if (RepairRecords && NT_SUCCESS(File->NormalizeAttributeList(TRUE, &Dropped)))
             {
-                Out->Errors--;
                 Out->RepairedAttributeLists++;
                 Repaired = TRUE;
                 Event(NtfsCheckAttributeListOffsetFixed, Number, Dropped);

@@ -176,8 +176,8 @@ silent
 cp "$base" "$image"
 # shellcheck disable=SC2086
 python3 -I "$workdir/tool.py" "$image" 0 $lists
-if "$driver" --check "$image" >"$workdir/check.txt"; then fail "name offset 0 accepted"; fi
-grep -q ' errors=6$' "$workdir/check.txt" || fail "not one error for each list"
+"$driver" --check "$image" >"$workdir/check.txt" || fail "name offset 0 counted as an error"
+[ "$(grep -c '^event 50 ' "$workdir/check.txt")" = 6 ] || fail "not one report for each list"
 "$driver" --check "$image" --fix >"$workdir/check.txt" || fail "not repaired"
 [ "$(grep -c '^event 51 ' "$workdir/check.txt")" = 6 ] || fail "offsets not repaired"
 # Events 11 to 14: clusters marked wrongly in the volume bitmap

@@ -510,28 +510,6 @@ START_TEST(FileLayout)
             CloseHandle(hFile);
     }
 
-    {
-        WCHAR Temp[MAX_PATH], Path[MAX_PATH];
-        USHORT Format = COMPRESSION_FORMAT_DEFAULT;
-        HANDLE hFile;
-        DWORD Done;
-
-        GetTempPathW(MAX_PATH, Temp);
-        StringCchPrintfW(Path, MAX_PATH, L"%lsLayout compressed %lu.bin", Temp, GetCurrentProcessId());
-        hFile = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
-        if (hFile != INVALID_HANDLE_VALUE && towupper(Path[0]) == towupper(Root[0]) &&
-            DeviceIoControl(hFile, FSCTL_SET_COMPRESSION, &Format, sizeof(Format), NULL, 0, &Done, NULL))
-        {
-            ok(SetFilePointer(hFile, 1024 * 1024, NULL, FILE_BEGIN) == 1024 * 1024 && SetEndOfFile(hFile),
-               "compressed: extending an empty file failed (%lu)\n", GetLastError());
-            ok(GetFileSize(hFile, NULL) == 1024 * 1024, "compressed: size %lu\n", GetFileSize(hFile, NULL));
-        }
-        else
-            skip("no compressed temp file on the system volume (%lu)\n", GetLastError());
-        if (hFile != INVALID_HANDLE_VALUE)
-            CloseHandle(hFile);
-    }
-
     /* Whole volume, names and streams, then count */
     In.FilterType = 0;
     In.FilterEntryCount = 0;

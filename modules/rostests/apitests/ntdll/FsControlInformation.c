@@ -1,0 +1,141 @@
+/*
+ * PROJECT:     Orosi API tests
+ * LICENSE:     GPL-3.0-or-later (https://spdx.org/licenses/GPL-3.0-or-later)
+ * PURPOSE:     FileFsControlInformation: the volume quota state, queried and set
+ * COPYRIGHT:   Copyright 2026 Leeway Open Software
+ */
+
+#include "precomp.h"
+
+typedef struct { LARGE_INTEGER FreeSpaceStartFiltering, FreeSpaceThreshold, FreeSpaceStopFiltering, DefaultQuotaThreshold, DefaultQuotaLimit; ULONG FileSystemControlFlags; } T_FS_CONTROL;
+
+static HANDLE OpenPath(PCWSTR Path, DWORD Access)
+{
+    return CreateFileW(Path, Access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+}
+
+static void Print(PCSTR What, NTSTATUS Status, const IO_STATUS_BLOCK *Iosb, const T_FS_CONTROL *Control)
+{
+    if (NT_SUCCESS(Status))
+        trace("%s: 0x%lx info %Iu start %I64d threshold %I64d stop %I64d default threshold %I64d default limit %I64d flags %lx\n",
+              What, Status, Iosb->Information, Control->FreeSpaceStartFiltering.QuadPart, Control->FreeSpaceThreshold.QuadPart,
+              Control->FreeSpaceStopFiltering.QuadPart, Control->DefaultQuotaThreshold.QuadPart, Control->DefaultQuotaLimit.QuadPart,
+              Control->FileSystemControlFlags);
+    else
+        trace("%s: 0x%lx info %Iu\n", What, Status, Iosb->Information);
+}
+
+static NTSTATUS Query(HANDLE h, PCSTR What, T_FS_CONTROL *Control, ULONG Length)
+{
+    IO_STATUS_BLOCK Iosb = { 0 };
+    NTSTATUS Status;
+
+    memset(Control, 0xCC, sizeof(*Control));
+    Status = NtQueryVolumeInformationFile(h, &Iosb, Control, Length, FileFsControlInformation);
+    Print(What, Status, &Iosb, Control);
+    return Status;
+}
+
+START_TEST(FsControlInformation)
+{
+    static const struct { PCSTR Name; DWORD Access; } Volume[] =
+    {
+        { "volume access 0", 0 }, { "volume access 80", FILE_READ_ATTRIBUTES }, { "volume access 1", FILE_READ_DATA },
+        { "volume generic read", GENERIC_READ }, { "volume generic read write", GENERIC_READ | GENERIC_WRITE },
+    };
+    WCHAR Windows[MAX_PATH], Root[8], Device[8];
+    T_FS_CONTROL Control, Saved;
+    IO_STATUS_BLOCK Iosb;
+    NTSTATUS Status;
+    HANDLE h, hRw;
+    ULONG i;
+
+    GetWindowsDirectoryW(Windows, MAX_PATH);
+    StringCchPrintfW(Root, ARRAYSIZE(Root), L"%c:\\", Windows[0]);
+    StringCchPrintfW(Device, ARRAYSIZE(Device), L"\\\\.\\%c:", Windows[0]);
+
+    /* Which handles answer, and what */
+    for (i = 0; i < ARRAYSIZE(Volume); i++)
+    {
+        h = CreateFileW(Device, Volume[i].Access, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE)
+        {
+            trace("%s: open failed %lu\n", Volume[i].Name, GetLastError());
+            continue;
+        }
+        Query(h, Volume[i].Name, &Control, sizeof(Control));
+        CloseHandle(h);
+    }
+    h = OpenPath(Root, FILE_READ_ATTRIBUTES);
+    ok(h != INVALID_HANDLE_VALUE, "root open failed %lu\n", GetLastError());
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        Query(h, "root directory", &Control, sizeof(Control));
+        Query(h, "root directory short", &Control, sizeof(Control) - 1);
+        Query(h, "root directory long", &Control, sizeof(Control) + 8);
+        CloseHandle(h);
+    }
+    h = OpenPath(Windows, FILE_READ_ATTRIBUTES);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        Query(h, "Windows directory", &Control, sizeof(Control));
+        CloseHandle(h);
+    }
+
+    /* Setting: which handle may, then the state it leaves; the volume's own state is put back */
+    hRw = CreateFileW(Device, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (hRw == INVALID_HANDLE_VALUE)
+    {
+        skip("no volume handle for writing (%lu)\n", GetLastError());
+        return;
+    }
+    Status = Query(hRw, "before set", &Saved, sizeof(Saved));
+    if (!NT_SUCCESS(Status))
+    {
+        CloseHandle(hRw);
+        return;
+    }
+    h = OpenPath(Root, FILE_READ_ATTRIBUTES);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        Control = Saved;
+        Status = NtSetVolumeInformationFile(h, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
+        trace("set through the root directory: 0x%lx\n", Status);
+        CloseHandle(h);
+    }
+    Control = Saved;
+    Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control) - 1, FileFsControlInformation);
+    trace("set short: 0x%lx\n", Status);
+    {
+        static const struct { PCSTR Name; ULONG Flags; LONGLONG Threshold, Limit; } Sets[] =
+        {
+            { "set track", 0x1, -1, -1 },
+            { "set track with defaults", 0x1, 1024 * 1024, 2 * 1024 * 1024 },
+            { "set track and log", 0x31, 1024 * 1024, 2 * 1024 * 1024 },
+            { "set enforce", 0x3, 1024 * 1024, 2 * 1024 * 1024 },
+            { "set unknown flag", 0x80000001, -1, -1 },
+            { "set off", 0x0, -1, -1 },
+        };
+
+        for (i = 0; i < ARRAYSIZE(Sets); i++)
+        {
+            CHAR Name[64];
+
+            Control = Saved;
+            Control.FileSystemControlFlags = Sets[i].Flags;
+            Control.DefaultQuotaThreshold.QuadPart = Sets[i].Threshold;
+            Control.DefaultQuotaLimit.QuadPart = Sets[i].Limit;
+            Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
+            trace("%s: 0x%lx info %Iu\n", Sets[i].Name, Status, Iosb.Information);
+            StringCchPrintfA(Name, sizeof(Name), "after %s", Sets[i].Name);
+            Query(hRw, Name, &Control, sizeof(Control));
+        }
+    }
+    Control = Saved;
+    Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
+    trace("restore: 0x%lx\n", Status);
+    Status = Query(hRw, "after restore", &Control, sizeof(Control));
+    ok(NT_SUCCESS(Status) && Control.FileSystemControlFlags == Saved.FileSystemControlFlags,
+       "quota state not restored: flags %lx, was %lx\n", Control.FileSystemControlFlags, Saved.FileSystemControlFlags);
+    CloseHandle(hRw);
+}

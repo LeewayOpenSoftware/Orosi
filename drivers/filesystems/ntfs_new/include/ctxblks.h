@@ -465,6 +465,9 @@ typedef struct _FCB
 
     // One-based index used to resume IRP_MJ_QUERY_EA enumeration.
     ULONG EaIndex;
+    // Next MFT record FSCTL_QUERY_FILE_LAYOUT reports on this handle.
+    ULONGLONG LayoutNextRecord;
+    BOOLEAN LayoutStarted;
 
     // Consider moving, multiple files can point to the same stream in NTFS.
     PStreamContextBlock StreamCB;

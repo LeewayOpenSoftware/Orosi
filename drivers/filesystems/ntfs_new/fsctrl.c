@@ -8,6 +8,7 @@
 
  #include "ntfspch.h"
 #include "expandcore.h"
+#include "layout.h"
 
 #ifndef FSCTL_DELETE_EXTERNAL_BACKING
 #define FSCTL_DELETE_EXTERNAL_BACKING \
@@ -2604,6 +2605,14 @@ NtfsFsdFileSystemControl(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                     case FSCTL_QUERY_ALLOCATED_RANGES:
                         Irp->IoStatus.Status =
                             NtfsQueryAllocatedRanges(
+                                Irp,
+                                IrpSp);
+                        break;
+
+                    case FSCTL_QUERY_FILE_LAYOUT:
+                        Irp->IoStatus.Status =
+                            NtfsQueryFileLayout(
+                                VolumeDeviceObject,
                                 Irp,
                                 IrpSp);
                         break;

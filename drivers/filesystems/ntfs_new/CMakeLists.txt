@@ -5,6 +5,7 @@ list(APPEND SOURCE
      fastio.c
      fileinfo.c
      fsctrl.c
+     layout.c
      ntblockio.c
      ntfsinit.c
      pagingfile.c

@@ -1972,6 +1972,8 @@ NtfsOpenVolume(
             SecurityContext->AccessState->PreviouslyGrantedAccess;
     }
     FileCB->MaximumAccess = FileCB->DesiredAccess;
+    /* Volume controls that admit the privilege in place of data access read it from here */
+    FileCB->ManageVolumeAccess = SeSinglePrivilegeCheck(SeExports->SeManageVolumePrivilege, Irp->RequestorMode);
 
     ExAcquireFastMutex(&VolCB->VolumeStateMutex);
     if (VolCB->Dismounting || VolCB->Dismounted)

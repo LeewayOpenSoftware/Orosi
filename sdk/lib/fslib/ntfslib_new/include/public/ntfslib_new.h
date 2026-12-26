@@ -1108,6 +1108,13 @@ NTSTATUS
 NtfsVolumeCheckObjectIdSupport(
     _In_ PNtfsVolume DiskVolume);
 
+/* Replaces the quota defaults entry (owner id 1) of $Extend\$Quota with a 48-byte quota record */
+NTSTATUS
+NtfsVolumeWriteQuotaDefaults(
+    _In_ PNtfsVolume DiskVolume,
+    _In_reads_bytes_(DataLength) const void* Data,
+    _In_ ULONG DataLength);
+
 NTSTATUS
 NtfsVolumeReadObjectId(
     _In_ PNtfsVolume DiskVolume,

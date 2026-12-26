@@ -8,6 +8,7 @@
  */
 
 #include "ntfspch.h"
+#include "findsid.h"
 
 extern NPAGED_LOOKASIDE_LIST FileCBLookasideList;
 
@@ -354,6 +355,10 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                          &BufferLength);
             break;
         case FileFsControlInformation:
+            Status = NtfsQueryQuotaControl(VolumeDeviceObject,
+                                           (PFILE_FS_CONTROL_INFORMATION)SystemBuffer,
+                                           &BufferLength);
+            break;
         case FileFsDeviceInformation:
         case FileFsDriverPathInformation:
             Status = STATUS_NOT_IMPLEMENTED;
@@ -408,11 +413,23 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
     switch (FSInfoRequest)
     {
         case FileFsLabelInformation:
+            /* As on Windows 11, only a handle to the volume itself may change the label */
+            if (!IoStack->FileObject || !NtfsGetFileContext(IoStack->FileObject) ||
+                !NtfsGetFileContext(IoStack->FileObject)->IsVolumeOpen)
+            {
+                Status = STATUS_ACCESS_DENIED;
+                break;
+            }
             Status = NtfsSetVolumeLabel(VolumeDeviceObject,
                                         (PFILE_FS_LABEL_INFORMATION)SystemBuffer,
                                         &BufferLength);
             break;
         case FileFsControlInformation:
+            Status = NtfsSetQuotaControl(VolumeDeviceObject,
+                                         IoStack->FileObject,
+                                         (PFILE_FS_CONTROL_INFORMATION)SystemBuffer,
+                                         &BufferLength);
+            break;
         case FileFsObjectIdInformation:
         default:
             Status = STATUS_NOT_IMPLEMENTED;

@@ -103,6 +103,17 @@ NtfsVolumeCheckObjectIdSupport(
 }
 
 NTSTATUS
+NtfsVolumeWriteQuotaDefaults(
+    _In_ PNtfsVolume DiskVolume,
+    _In_reads_bytes_(DataLength) const void* Data,
+    _In_ ULONG DataLength)
+{
+    if (!DiskVolume)
+        return STATUS_INVALID_PARAMETER;
+    return NtfsWriteQuotaDefaults(reinterpret_cast<PVolume>(DiskVolume), Data, DataLength);
+}
+
+NTSTATUS
 NtfsVolumeReadObjectId(
     _In_ PNtfsVolume DiskVolume,
     _Out_ PObjectIdEx ObjectId)

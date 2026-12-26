@@ -147,6 +147,7 @@ list(APPEND SOURCE
     FileProcessIds.c
     FileLayout.c
     FindFilesBySid.c
+    FsControlInformation.c
     NtQueryDirectoryFile.c
     NtQueryInformationProcess.c
     NtQueryInformationThread.c

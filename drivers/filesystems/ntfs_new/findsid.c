@@ -147,6 +147,164 @@ NtfsFindSidQuotaTracked(
     return Data && DataLength >= 8 && (*(PULONG)(Data + 4) & NTFS_QUOTA_FLAG_TRACKING_ENABLED);
 }
 
+/* Quota record flags of $Q entries and the FILE_VC_* control flags they answer as */
+#define NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED 0x00000020
+#define NTFS_QUOTA_FLAG_TRACKING_REQUESTED  0x00000040
+#define NTFS_QUOTA_FLAG_LOG_THRESHOLD       0x00000080
+#define NTFS_QUOTA_FLAG_LOG_LIMIT           0x00000100
+#define NTFS_QUOTA_FLAG_OUT_OF_DATE         0x00000200
+
+/* The defaults entry: version, flags, bytes used, change time, the default threshold and limit, exceeded time */
+#define NTFS_QUOTA_DEFAULTS_CHANGE_TIME   0x10
+#define NTFS_QUOTA_DEFAULTS_THRESHOLD     0x18
+#define NTFS_QUOTA_DEFAULTS_LIMIT         0x20
+#define NTFS_QUOTA_DEFAULTS_LENGTH        0x30
+#define NTFS_QUOTA_RECORD_VERSION         2
+#define NTFS_QUOTA_FLAG_DEFAULT_LIMITS    0x00000001
+
+/* The quota flags a caller sets; the others are the volume's own state */
+#define NTFS_QUOTA_FLAGS_SETTABLE (NTFS_QUOTA_FLAG_TRACKING_ENABLED | NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED | \
+                                   NTFS_QUOTA_FLAG_LOG_THRESHOLD | NTFS_QUOTA_FLAG_LOG_LIMIT)
+
+/*
+ * Copies the defaults entry into Defaults. Without one, Defaults holds a record with quotas off and no
+ * default limits, which is how the volume answers. Call with the metadata held.
+ */
+static
+VOID
+NtfsReadQuotaDefaults(
+    _In_ PVolumeContextBlock VolCB,
+    _In_ PUCHAR Record,
+    _Out_writes_bytes_(NTFS_QUOTA_DEFAULTS_LENGTH) PUCHAR Defaults)
+{
+    ULONG RecordLength, RootLength, DataLength = 0, Id = NTFS_QUOTA_DEFAULTS_ID;
+    PUCHAR Root, Data = NULL;
+
+    RtlZeroMemory(Defaults, NTFS_QUOTA_DEFAULTS_LENGTH);
+    *(PULONG)Defaults = NTFS_QUOTA_RECORD_VERSION;
+    *(PULONG)(Defaults + 4) = NTFS_QUOTA_FLAG_DEFAULT_LIMITS;
+    *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_THRESHOLD) = -1;
+    *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_LIMIT) = -1;
+    if (!NtfsFindSidReadQuota(NtfsVolumeGetMft(VolCB->DiskVolume), Record, &RecordLength))
+        return;
+    Root = NtfsFindSidResidentValue(Record, RecordLength, TypeIndexRoot, L"$Q", &RootLength);
+    Data = Root ? NtfsFindSidIndexData(Root, RootLength, &Id, sizeof(Id), &DataLength) : NULL;
+    if (Data && DataLength >= NTFS_QUOTA_DEFAULTS_LIMIT + sizeof(LONGLONG))
+        RtlCopyMemory(Defaults, Data, min(DataLength, (ULONG)NTFS_QUOTA_DEFAULTS_LENGTH));
+}
+
+/* FileFsControlInformation from the quota defaults entry of $Extend\$Quota */
+NTSTATUS
+NtfsQueryQuotaControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Out_ PFILE_FS_CONTROL_INFORMATION Info,
+    _Inout_ PULONG Length)
+{
+    PVolumeContextBlock VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
+    UCHAR Defaults[NTFS_QUOTA_DEFAULTS_LENGTH];
+    PUCHAR Record;
+    ULONG Flags;
+
+    if (*Length < sizeof(FILE_FS_CONTROL_INFORMATION))
+        return STATUS_INFO_LENGTH_MISMATCH;
+    if (!VolCB || !VolCB->DiskVolume)
+        return STATUS_INVALID_PARAMETER;
+    Record = ExAllocatePoolWithTag(PagedPool, NTFS_FIND_SID_RECORD_MAX, TAG_NTFS);
+    if (!Record)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    KeEnterCriticalRegion();
+    NtfsAcquireMetadata(VolCB);
+    NtfsReadQuotaDefaults(VolCB, Record, Defaults);
+    NtfsReleaseMetadata(VolCB);
+    KeLeaveCriticalRegion();
+    ExFreePoolWithTag(Record, TAG_NTFS);
+
+    RtlZeroMemory(Info, sizeof(*Info));
+    Flags = *(PULONG)(Defaults + 4);
+    Info->DefaultQuotaThreshold.QuadPart = *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_THRESHOLD);
+    Info->DefaultQuotaLimit.QuadPart = *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_LIMIT);
+    if (Flags & NTFS_QUOTA_FLAG_TRACKING_ENABLED)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTA_TRACK;
+    /* Enforcement shows once the quota data is current, as Windows 11 answers while it is being rebuilt */
+    if ((Flags & NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED) && !(Flags & NTFS_QUOTA_FLAG_OUT_OF_DATE))
+        Info->FileSystemControlFlags |= FILE_VC_QUOTA_ENFORCE;
+    if (Flags & NTFS_QUOTA_FLAG_LOG_THRESHOLD)
+        Info->FileSystemControlFlags |= FILE_VC_LOG_QUOTA_THRESHOLD;
+    if (Flags & NTFS_QUOTA_FLAG_LOG_LIMIT)
+        Info->FileSystemControlFlags |= FILE_VC_LOG_QUOTA_LIMIT;
+    if (Flags & NTFS_QUOTA_FLAG_OUT_OF_DATE)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTAS_INCOMPLETE;
+    if (Flags & NTFS_QUOTA_FLAG_TRACKING_REQUESTED)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTAS_REBUILDING;
+
+    *Length -= sizeof(FILE_FS_CONTROL_INFORMATION);
+    return STATUS_SUCCESS;
+}
+
+/*
+ * FileFsControlInformation set: the default threshold and limit and the tracking, enforcement and
+ * logging flags go into the defaults entry. Turning tracking on marks the quota data out of date
+ * and asks for a rebuild, as Windows 11 reports right after such a set; charges are not counted
+ * here yet, so the data stays marked out of date and a later rebuild recounts it.
+ */
+NTSTATUS
+NtfsSetQuotaControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _In_ PFILE_OBJECT FileObject,
+    _In_ PFILE_FS_CONTROL_INFORMATION Info,
+    _Inout_ PULONG Length)
+{
+    PVolumeContextBlock VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
+    PFileContextBlock FileCB = FileObject ? NtfsGetFileContext(FileObject) : NULL;
+    UCHAR Defaults[NTFS_QUOTA_DEFAULTS_LENGTH];
+    ULONG Flags, Requested = 0;
+    LARGE_INTEGER Now;
+    PUCHAR Record;
+    NTSTATUS Status;
+
+    if (*Length < sizeof(FILE_FS_CONTROL_INFORMATION))
+        return STATUS_INFO_LENGTH_MISMATCH;
+    if (!VolCB || !VolCB->DiskVolume)
+        return STATUS_INVALID_PARAMETER;
+    /* The quota settings belong to the volume: only a handle to the volume itself may change them, as on Windows 11 */
+    if (!FileCB || !FileCB->IsVolumeOpen)
+        return STATUS_ACCESS_DENIED;
+    if (NtfsVolumeIsReadOnly(VolCB->DiskVolume))
+        return STATUS_MEDIA_WRITE_PROTECTED;
+    if (Info->FileSystemControlFlags & (FILE_VC_QUOTA_TRACK | FILE_VC_QUOTA_ENFORCE))
+        Requested |= NTFS_QUOTA_FLAG_TRACKING_ENABLED;
+    if (Info->FileSystemControlFlags & FILE_VC_QUOTA_ENFORCE)
+        Requested |= NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED;
+    if (Info->FileSystemControlFlags & FILE_VC_LOG_QUOTA_THRESHOLD)
+        Requested |= NTFS_QUOTA_FLAG_LOG_THRESHOLD;
+    if (Info->FileSystemControlFlags & FILE_VC_LOG_QUOTA_LIMIT)
+        Requested |= NTFS_QUOTA_FLAG_LOG_LIMIT;
+
+    Record = ExAllocatePoolWithTag(PagedPool, NTFS_FIND_SID_RECORD_MAX, TAG_NTFS);
+    if (!Record)
+        return STATUS_INSUFFICIENT_RESOURCES;
+    KeQuerySystemTime(&Now);
+    KeEnterCriticalRegion();
+    NtfsAcquireMetadata(VolCB);
+    NtfsReadQuotaDefaults(VolCB, Record, Defaults);
+    Flags = *(PULONG)(Defaults + 4);
+    if ((Requested & NTFS_QUOTA_FLAG_TRACKING_ENABLED) && !(Flags & NTFS_QUOTA_FLAG_TRACKING_ENABLED))
+        Flags |= NTFS_QUOTA_FLAG_OUT_OF_DATE | NTFS_QUOTA_FLAG_TRACKING_REQUESTED;
+    Flags = (Flags & ~NTFS_QUOTA_FLAGS_SETTABLE) | Requested;
+    *(PULONG)(Defaults + 4) = Flags;
+    *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_CHANGE_TIME) = Now.QuadPart;
+    *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_THRESHOLD) = Info->DefaultQuotaThreshold.QuadPart;
+    *(PLONGLONG)(Defaults + NTFS_QUOTA_DEFAULTS_LIMIT) = Info->DefaultQuotaLimit.QuadPart;
+    Status = NtfsVolumeWriteQuotaDefaults(VolCB->DiskVolume, Defaults, sizeof(Defaults));
+    NtfsReleaseMetadata(VolCB);
+    KeLeaveCriticalRegion();
+    ExFreePoolWithTag(Record, TAG_NTFS);
+
+    /* Nothing is returned: Length is left as it came */
+    return Status;
+}
+
 /* Looks the SID up in $O and returns its owner id, as Windows does before it searches */
 static
 BOOLEAN

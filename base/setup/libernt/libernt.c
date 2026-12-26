@@ -1449,8 +1449,11 @@ LoadSetupData(
     SelectListEntryById(pSetupData->USetupData.LanguageList, pSetupData->DefaultLanguage);
     SelectListEntryById(pSetupData->USetupData.LayoutList,
                         pSetupData->bUnattend ? pSetupData->DefaultLanguage : pSetupData->DefaultKBLayout);
-    if (!pSetupData->bUnattend)
+    if (!pSetupData->bUnattend &&
+        LANGIDFROMLCID(GetUserDefaultLCID()) == GetSystemDefaultUILanguage())
+    {
         DetectLanguageDefaults(pSetupData);
+    }
 
     return TRUE;
 }

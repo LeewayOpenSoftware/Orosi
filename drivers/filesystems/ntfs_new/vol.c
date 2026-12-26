@@ -419,6 +419,7 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
             break;
         case FileFsControlInformation:
             Status = NtfsSetQuotaControl(VolumeDeviceObject,
+                                         IoStack->FileObject,
                                          (PFILE_FS_CONTROL_INFORMATION)SystemBuffer,
                                          &BufferLength);
             break;

@@ -251,10 +251,12 @@ NtfsQueryQuotaControl(
 NTSTATUS
 NtfsSetQuotaControl(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _In_ PFILE_OBJECT FileObject,
     _In_ PFILE_FS_CONTROL_INFORMATION Info,
     _Inout_ PULONG Length)
 {
     PVolumeContextBlock VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
+    PFileContextBlock FileCB = FileObject ? NtfsGetFileContext(FileObject) : NULL;
     UCHAR Defaults[NTFS_QUOTA_DEFAULTS_LENGTH];
     ULONG Flags, Requested = 0;
     LARGE_INTEGER Now;
@@ -265,6 +267,11 @@ NtfsSetQuotaControl(
         return STATUS_INFO_LENGTH_MISMATCH;
     if (!VolCB || !VolCB->DiskVolume)
         return STATUS_INVALID_PARAMETER;
+    /* The quota settings belong to the volume: only a handle to the volume itself may change them */
+    if (!FileCB || !FileCB->IsVolumeOpen)
+        return STATUS_INVALID_PARAMETER;
+    if (NtfsVolumeIsReadOnly(VolCB->DiskVolume))
+        return STATUS_MEDIA_WRITE_PROTECTED;
     if (Info->FileSystemControlFlags & (FILE_VC_QUOTA_TRACK | FILE_VC_QUOTA_ENFORCE))
         Requested |= NTFS_QUOTA_FLAG_TRACKING_ENABLED;
     if (Info->FileSystemControlFlags & FILE_VC_QUOTA_ENFORCE)

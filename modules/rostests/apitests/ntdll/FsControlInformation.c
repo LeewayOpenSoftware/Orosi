@@ -97,6 +97,7 @@ static void OtherHandles(PCWSTR Root, T_FS_CONTROL Saved, BOOLEAN HaveSaved, HAN
                                             LabelLength,
                                             FileFsLabelInformation);
         trace("label set through %s: 0x%lx\n", Others[i].Name, Status);
+        ok(Status == STATUS_ACCESS_DENIED, "label set through %s: 0x%lx\n", Others[i].Name, Status);
         CloseHandle(h);
     }
     if (hRw == INVALID_HANDLE_VALUE)
@@ -105,6 +106,7 @@ static void OtherHandles(PCWSTR Root, T_FS_CONTROL Saved, BOOLEAN HaveSaved, HAN
                                         LabelLength,
                                         FileFsLabelInformation);
     trace("label set through the volume: 0x%lx\n", Status);
+    ok(Status == STATUS_SUCCESS, "label set through the volume: 0x%lx\n", Status);
 }
 
 START_TEST(FsControlInformation)

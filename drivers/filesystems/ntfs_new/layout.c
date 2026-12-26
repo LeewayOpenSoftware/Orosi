@@ -407,7 +407,8 @@ NtfsLayoutWriteFile(
                 PCWSTR TypeName = NtfsLayoutTypeName(Attr->AttributeType);
                 BOOLEAN Allocated = Attr->IsNonResident && Attr->NonResident.AllocatedSize != 0;
                 BOOLEAN NoClusters = !Allocated ||
-                                     ((Attr->Flags & (0x00FF | 0x8000)) && Attr->NonResident.CompressedDataSize == 0);
+                                     ((Attr->Flags & (0x00FF | 0x8000)) && Attr->Length >= 0x48 &&
+                                      Attr->NonResident.DataRunsOffset >= 0x48 && Attr->NonResident.CompressedDataSize == 0);
                 BOOLEAN DefaultStream;
                 ULONG TypeChars, IdChars;
                 PNTFS_STREAM_LAYOUT_ENTRY Stream;

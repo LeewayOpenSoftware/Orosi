@@ -114,6 +114,12 @@ if(ORS_SETUP_PACKAGES)
     add_cd_file(FILE ${CMAKE_CURRENT_BINARY_DIR}/Packages.lst DESTINATION reactos/Setup NO_CAB FOR bootcd livecd preinstall)
 endif()
 
+if(ORS_OPTIONAL_PACKAGES)
+    string(REPLACE ";" "\n" _optional_packages_text "${ORS_OPTIONAL_PACKAGES}")
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/OptionalPackages.lst "${_optional_packages_text}\n")
+    add_cd_file(FILE ${CMAKE_CURRENT_BINARY_DIR}/OptionalPackages.lst DESTINATION reactos/Setup NO_CAB FOR bootcd livecd preinstall)
+endif()
+
 # Unattend
 add_cd_file(FILE ${CMAKE_CURRENT_SOURCE_DIR}/bootcd/unattend.inf DESTINATION reactos NO_CAB FOR bootcd)
 add_cd_file(FILE ${CMAKE_CURRENT_SOURCE_DIR}/livecd/unattend.inf DESTINATION reactos NO_CAB FOR livecd)

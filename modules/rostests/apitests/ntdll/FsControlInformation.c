@@ -17,12 +17,12 @@ static HANDLE OpenPath(PCWSTR Path, DWORD Access)
 static void Print(PCSTR What, NTSTATUS Status, const IO_STATUS_BLOCK *Iosb, const T_FS_CONTROL *Control)
 {
     if (NT_SUCCESS(Status))
-        trace("%s: 0x%lx info %Iu start %I64d threshold %I64d stop %I64d default threshold %I64d default limit %I64d flags %lx\n",
-              What, Status, Iosb->Information, Control->FreeSpaceStartFiltering.QuadPart, Control->FreeSpaceThreshold.QuadPart,
+        trace("%s: 0x%lx info %lu start %I64d threshold %I64d stop %I64d default threshold %I64d default limit %I64d flags %lx\n",
+              What, Status, (ULONG)Iosb->Information, Control->FreeSpaceStartFiltering.QuadPart, Control->FreeSpaceThreshold.QuadPart,
               Control->FreeSpaceStopFiltering.QuadPart, Control->DefaultQuotaThreshold.QuadPart, Control->DefaultQuotaLimit.QuadPart,
               Control->FileSystemControlFlags);
     else
-        trace("%s: 0x%lx info %Iu\n", What, Status, Iosb->Information);
+        trace("%s: 0x%lx info %lu\n", What, Status, (ULONG)Iosb->Information);
 }
 
 static NTSTATUS Query(HANDLE h, PCSTR What, T_FS_CONTROL *Control, ULONG Length)
@@ -207,7 +207,7 @@ START_TEST(FsControlInformation)
             Control.DefaultQuotaThreshold.QuadPart = Sets[i].Threshold;
             Control.DefaultQuotaLimit.QuadPart = Sets[i].Limit;
             Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
-            trace("%s: 0x%lx info %Iu\n", Sets[i].Name, Status, Iosb.Information);
+            trace("%s: 0x%lx info %lu\n", Sets[i].Name, Status, (ULONG)Iosb.Information);
             ok(Status == STATUS_SUCCESS, "%s: 0x%lx\n", Sets[i].Name, Status);
             StringCchPrintfA(Name, sizeof(Name), "after %s", Sets[i].Name);
             if (!NT_SUCCESS(Query(hRw, Name, &Control, sizeof(Control))))

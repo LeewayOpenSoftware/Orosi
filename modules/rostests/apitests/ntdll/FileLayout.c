@@ -472,6 +472,9 @@ START_TEST(FileLayout)
                             Last = &Name->FileName[i + 1];
                     trace("long name: name flags %lx path %s '%.*ls'\n", Name->Flags, Last != Name->FileName ? "yes" : "no",
                           (int)(Name->FileNameLength / 2 - (Last - Name->FileName)), Last);
+                    /* Windows 11 gives the long name with its path and a separate short name bare */
+                    ok((Name->Flags == 2) == (Last == Name->FileName), "long name: name flags %lx path %s\n", Name->Flags,
+                       Last != Name->FileName ? "yes" : "no");
                 }
                 for (Stream = File->FirstStreamOffset ? (T_STREAM_ENTRY *)((PUCHAR)File + File->FirstStreamOffset) : NULL; Stream;
                      Stream = Stream->NextStreamOffset ? (T_STREAM_ENTRY *)((PUCHAR)Stream + Stream->NextStreamOffset) : NULL)

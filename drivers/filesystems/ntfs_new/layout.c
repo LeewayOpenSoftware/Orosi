@@ -360,7 +360,8 @@ NtfsLayoutWriteFile(
 
                 if (0x42 + NameChars * sizeof(WCHAR) > ValueLength)
                     continue;
-                if (Query->Flags & QUERY_FILE_LAYOUT_INCLUDE_FULL_PATH_IN_NAMES)
+                /* As on Windows 11, a name that is only the short name stays bare under full paths */
+                if ((Query->Flags & QUERY_FILE_LAYOUT_INCLUDE_FULL_PATH_IN_NAMES) && Space != NAME_TYPE_DOS)
                 {
                     ULONG PathChars;
                     PWCHAR Path;

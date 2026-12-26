@@ -1112,7 +1112,7 @@ NtfsVolumeCheckObjectIdSupport(
 NTSTATUS
 NtfsVolumeWriteQuotaDefaults(
     _In_ PNtfsVolume DiskVolume,
-    _In_reads_bytes_(DataLength) const VOID* Data,
+    _In_reads_bytes_(DataLength) const void* Data,
     _In_ ULONG DataLength);
 
 NTSTATUS

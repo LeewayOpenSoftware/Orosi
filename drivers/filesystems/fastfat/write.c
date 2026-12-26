@@ -755,6 +755,16 @@ Return Value:
         RaiseIosb.Information = ByteCount;
 
         //
+        //  Take the sectors out of the dirty fat Mcb before they are written, not after.  A fat
+        //  entry stored while the write is under way records its sector again once it is stored,
+        //  and that record must survive this write; a failed write puts the sectors back.
+        //
+
+        FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
+                           StartingDirtyVbo,
+                           WriteLength );
+
+        //
         //  Loop through all the fats, setting up a multiple async to
         //  write them all.  If there are more than FAT_MAX_PARALLEL_IOS
         //  then we do several muilple asyncs.
@@ -806,6 +816,14 @@ Return Value:
                 if (IoRuns != StackIoRuns) {
 
                     ExFreePool( IoRuns );
+                }
+
+                if (_SEH2_AbnormalTermination()) {
+
+                    FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb,
+                                    StartingDirtyVbo,
+                                    StartingDirtyVbo,
+                                    WriteLength );
                 }
             } _SEH2_END;
 
@@ -861,13 +879,12 @@ Return Value:
 
         Irp->IoStatus = RaiseIosb;
 
-        if ( NT_SUCCESS( Status = Irp->IoStatus.Status )) {
+        if ( !NT_SUCCESS( Status = Irp->IoStatus.Status )) {
 
-            FatRemoveMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                               StartingDirtyVbo,
-                               WriteLength );
-
-        } else {
+            FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb,
+                            StartingDirtyVbo,
+                            StartingDirtyVbo,
+                            WriteLength );
 
             FatNormalizeAndRaiseStatus( IrpContext, Status );
         }

@@ -1408,8 +1408,10 @@ LoadOptionalPackages(
     Cursor = List;
     while ((Line = PackageNextLine(&Cursor)) != NULL)
     {
+        WCHAR Directory[MAX_PATH];
         PWSTR Fields[4], Bar;
         ULONG Field;
+        DWORD Length;
         BOOL Present;
 
         Fields[0] = PackageTrim(Line);
@@ -1427,7 +1429,9 @@ LoadOptionalPackages(
             continue;
         for (Field = 0; Field < ARRAYSIZE(Fields); Field++)
             Fields[Field] = PackageTrim(Fields[Field]);
-        if (!PackageNameOk(Fields[0]) || !PackageDirectoryOk(Fields[1]) || wcslen(Fields[2]) != 64 || !*Fields[3])
+        Length = ExpandEnvironmentStringsW(Fields[1], Directory, ARRAYSIZE(Directory));
+        if (Length == 0 || Length > ARRAYSIZE(Directory) ||
+            !PackageNameOk(Fields[0]) || !PackageDirectoryOk(Directory) || wcslen(Fields[2]) != 64 || !*Fields[3])
         {
             DPRINT1("Optional package line %S refused\n", Fields[0]);
             continue;
@@ -1435,7 +1439,7 @@ LoadOptionalPackages(
         Present = PackageRecorded(Fields[0]);
         if (Present && !IncludePresent)
             continue;
-        if (!Present && GetFileAttributesW(Fields[1]) == INVALID_FILE_ATTRIBUTES)
+        if (!Present && GetFileAttributesW(Directory) == INVALID_FILE_ATTRIBUTES)
             continue;
 
         NewItems = *Items ? HeapReAlloc(ProcessHeap, HEAP_ZERO_MEMORY, *Items, (*Count + 1) * sizeof(**Items))
@@ -1445,7 +1449,7 @@ LoadOptionalPackages(
         *Items = NewItems;
         App = &(*Items)[*Count];
         if (FAILED(StringCchCopyW(App->PackageName, ARRAYSIZE(App->PackageName), Fields[0])) ||
-            FAILED(StringCchCopyW(App->Directory, ARRAYSIZE(App->Directory), Fields[1])) ||
+            FAILED(StringCchCopyW(App->Directory, ARRAYSIZE(App->Directory), Directory)) ||
             FAILED(StringCchCopyW(App->Sha256, ARRAYSIZE(App->Sha256), Fields[2])) ||
             FAILED(StringCchCopyW(App->Name, ARRAYSIZE(App->Name), Fields[3])))
         {

@@ -531,6 +531,7 @@ Return Value:
         //
 
         FsRtlInitializeLargeMcb( &Vcb->DirtyFatMcb, PagedPool );
+        ExInitializeFastMutex( &Vcb->DirtyFatMcbMutex );
 
         UnwindWeAllocatedMcb = TRUE;
 

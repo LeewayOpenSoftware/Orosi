@@ -565,13 +565,6 @@ Return Value:
         }
 
         //
-        //  Assert an even number of entries in the Mcb, an odd number would
-        //  mean that the Mcb is corrupt.
-        //
-
-        NT_ASSERT( (FsRtlNumberOfRunsInLargeMcb( &Vcb->DirtyFatMcb ) & 1) == 0);
-
-        //
         //  We need to skip over any clean sectors at the start of the write.
         //
         //  Also check the two cases where there are no dirty fats in the
@@ -584,6 +577,19 @@ Return Value:
         //         desired write range.
         //
 
+        //
+        //  The walk of the dirty runs and their removal below see one state of the Mcb.
+        //
+
+        ExAcquireFastMutex( &Vcb->DirtyFatMcbMutex );
+
+        //
+        //  Assert an even number of entries in the Mcb, an odd number would
+        //  mean that the Mcb is corrupt.
+        //
+
+        NT_ASSERT( (FsRtlNumberOfRunsInLargeMcb( &Vcb->DirtyFatMcb ) & 1) == 0);
+
         if (!FatLookupMcbEntry( Vcb, &Vcb->DirtyFatMcb,
                                 StartingVbo,
                                 &DirtyLbo,
@@ -591,6 +597,8 @@ Return Value:
                                 NULL )
 
           || ( (DirtyLbo == 0) && (DirtyByteCount >= ByteCount) ) ) {
+
+            ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
 
             DebugTrace(0, DEBUG_TRACE_DEBUG_HOOKS,
                        "No dirty fat sectors in the write range.\n", 0);
@@ -764,6 +772,8 @@ Return Value:
                            StartingDirtyVbo,
                            WriteLength );
 
+        ExReleaseFastMutex( &Vcb->DirtyFatMcbMutex );
+
         //
         //  Loop through all the fats, setting up a multiple async to
         //  write them all.  If there are more than FAT_MAX_PARALLEL_IOS
@@ -820,10 +830,7 @@ Return Value:
 
                 if (_SEH2_AbnormalTermination()) {
 
-                    FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                                    StartingDirtyVbo,
-                                    StartingDirtyVbo,
-                                    WriteLength );
+                    FatAddDirtyFat( Vcb, StartingDirtyVbo, WriteLength );
                 }
             } _SEH2_END;
 
@@ -881,10 +888,7 @@ Return Value:
 
         if ( !NT_SUCCESS( Status = Irp->IoStatus.Status )) {
 
-            FatAddMcbEntry( Vcb, &Vcb->DirtyFatMcb,
-                            StartingDirtyVbo,
-                            StartingDirtyVbo,
-                            WriteLength );
+            FatAddDirtyFat( Vcb, StartingDirtyVbo, WriteLength );
 
             FatNormalizeAndRaiseStatus( IrpContext, Status );
         }

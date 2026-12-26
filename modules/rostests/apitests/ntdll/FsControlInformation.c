@@ -107,14 +107,15 @@ START_TEST(FsControlInformation)
     Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control) - 1, FileFsControlInformation);
     trace("set short: 0x%lx\n", Status);
     {
-        static const struct { PCSTR Name; ULONG Flags; LONGLONG Threshold, Limit; } Sets[] =
+        /* Expected: the flags Windows 11 answers after each set, rebuild state (0x300) aside */
+        static const struct { PCSTR Name; ULONG Flags; LONGLONG Threshold, Limit; ULONG Expected; } Sets[] =
         {
-            { "set track", 0x1, -1, -1 },
-            { "set track with defaults", 0x1, 1024 * 1024, 2 * 1024 * 1024 },
-            { "set track and log", 0x31, 1024 * 1024, 2 * 1024 * 1024 },
-            { "set enforce", 0x3, 1024 * 1024, 2 * 1024 * 1024 },
-            { "set unknown flag", 0x80000001, -1, -1 },
-            { "set off", 0x0, -1, -1 },
+            { "set track", 0x1, -1, -1, 0x1 },
+            { "set track with defaults", 0x1, 1024 * 1024, 2 * 1024 * 1024, 0x1 },
+            { "set track and log", 0x31, 1024 * 1024, 2 * 1024 * 1024, 0x31 },
+            { "set enforce", 0x3, 1024 * 1024, 2 * 1024 * 1024, 0x1 },
+            { "set unknown flag", 0x80000001, -1, -1, 0x1 },
+            { "set off", 0x0, -1, -1, 0x0 },
         };
 
         for (i = 0; i < ARRAYSIZE(Sets); i++)
@@ -127,15 +128,21 @@ START_TEST(FsControlInformation)
             Control.DefaultQuotaLimit.QuadPart = Sets[i].Limit;
             Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
             trace("%s: 0x%lx info %Iu\n", Sets[i].Name, Status, Iosb.Information);
+            ok(Status == STATUS_SUCCESS, "%s: 0x%lx\n", Sets[i].Name, Status);
             StringCchPrintfA(Name, sizeof(Name), "after %s", Sets[i].Name);
-            Query(hRw, Name, &Control, sizeof(Control));
+            if (!NT_SUCCESS(Query(hRw, Name, &Control, sizeof(Control))))
+                continue;
+            ok((Control.FileSystemControlFlags & ~0x300) == Sets[i].Expected, "%s: flags %lx\n", Name, Control.FileSystemControlFlags);
+            ok(Control.DefaultQuotaThreshold.QuadPart == Sets[i].Threshold && Control.DefaultQuotaLimit.QuadPart == Sets[i].Limit,
+               "%s: defaults %I64d %I64d\n", Name, Control.DefaultQuotaThreshold.QuadPart, Control.DefaultQuotaLimit.QuadPart);
         }
     }
     Control = Saved;
     Status = NtSetVolumeInformationFile(hRw, &Iosb, &Control, sizeof(Control), FileFsControlInformation);
     trace("restore: 0x%lx\n", Status);
     Status = Query(hRw, "after restore", &Control, sizeof(Control));
-    ok(NT_SUCCESS(Status) && Control.FileSystemControlFlags == Saved.FileSystemControlFlags,
+    /* Windows 11 keeps the rebuild state (0x300) that turning tracking on started */
+    ok(NT_SUCCESS(Status) && (Control.FileSystemControlFlags & ~0x300) == (Saved.FileSystemControlFlags & ~0x300),
        "quota state not restored: flags %lx, was %lx\n", Control.FileSystemControlFlags, Saved.FileSystemControlFlags);
     CloseHandle(hRw);
 }

@@ -38,6 +38,14 @@
 #define FSCTL_QUERY_FILE_REGIONS CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 161, METHOD_BUFFERED, FILE_ANY_ACCESS)
 #endif
 
+#ifndef FSCTL_QUERY_FILE_LAYOUT
+#define FSCTL_QUERY_FILE_LAYOUT CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 157, METHOD_NEITHER, FILE_ANY_ACCESS)
+#endif
+
+#ifndef FSCTL_FIND_FILES_BY_SID
+#define FSCTL_FIND_FILES_BY_SID CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 35, METHOD_NEITHER, FILE_ANY_ACCESS)
+#endif
+
 #ifndef FSCTL_GET_RETRIEVAL_POINTERS_AND_REFCOUNT
 #define FSCTL_GET_RETRIEVAL_POINTERS_AND_REFCOUNT CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 244, METHOD_NEITHER, FILE_ANY_ACCESS)
 #endif
@@ -133,6 +141,8 @@ typedef struct
 
 /* Add handlers here for subcommands */
 static HandlerProc CreateNewMain;
+static HandlerProc FindBySidMain;
+static HandlerProc LayoutMain;
 static HandlerProc QueryAllocRangesMain;
 static HandlerProc QueryCaseSensitiveInfoMain;
 static HandlerProc QueryEaMain;
@@ -152,6 +162,8 @@ static HandlerItem HandlersList[] =
 {
     /* Proc, name, help */
     { CreateNewMain, _T("createNew"), _T("Creates a new file of a specified size") },
+    { FindBySidMain, _T("findBySID"), _T("Find a file by security identifier") },
+    { LayoutMain, _T("layout"), _T("Query all the information available about the file") },
     { QueryAllocRangesMain, _T("queryAllocRanges"), _T("Queries the allocated ranges for a file") },
     { QueryCaseSensitiveInfoMain, _T("queryCaseSensitiveInfo"), _T("Queries the case sensitive information for a directory") },
     { QueryEaMain, _T("queryEA"), _T("Queries Extended Attribute (EA) information for a file") },
@@ -585,6 +597,420 @@ QueryExtentsAndRefCountsMain(int argc, const TCHAR *argv[])
     }
     if (!Printed)
         _ftprintf(stdout, _T("No extents match the specified range.\n"));
+    return 0;
+}
+
+/* The files under a directory owned by a user, by their quota owner id; one relative path per line */
+static int
+FindBySidMain(int argc, const TCHAR *argv[])
+{
+    struct
+    {
+        DWORD Restart;
+        BYTE Sid[SECURITY_MAX_SID_SIZE];
+    } Input;
+    static DECLSPEC_ALIGN(8) BYTE Output[64 * 1024];
+    DWORD SidSize = sizeof(Input.Sid), DomainChars = 0, Returned;
+    TCHAR Domain[256];
+    SID_NAME_USE Use;
+    HANDLE Handle;
+    BOOL Found = FALSE;
+
+    if (argc != 3 || !_tcscmp(argv[1], _T("/?")))
+    {
+        _ftprintf(stdout, _T("Usage: fsutil file findBySID <user> <directory>\n")
+                          _T("   Eg: fsutil file findBySID scottb C:\\users\n"));
+        return argc < 2 ? 0 : 1;
+    }
+    DomainChars = ARRAYSIZE(Domain);
+    if (!LookupAccountName(NULL, argv[1], Input.Sid, &SidSize, Domain, &DomainChars, &Use))
+        return LastError();
+    Handle = OpenTarget(argv[2], FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_FLAG_BACKUP_SEMANTICS);
+    if (Handle == INVALID_HANDLE_VALUE)
+        return 1;
+
+    /* A volume that tracks no quotas answers every SID with no entry, which ends the list at once */
+    Input.Restart = 1;
+    for (;;)
+    {
+        DWORD Offset = 0;
+
+        if (!DeviceIoControl(Handle, FSCTL_FIND_FILES_BY_SID, &Input, sizeof(DWORD) + GetLengthSid(Input.Sid),
+                             Output, sizeof(Output), &Returned, NULL))
+        {
+            DWORD Error = GetLastError();
+
+            CloseHandle(Handle);
+            PrintErrorMessage(Error);
+            return 1;
+        }
+        if (!Returned)
+            break;
+        while (Offset + FIELD_OFFSET(FSUTIL_FILE_NAME_INFORMATION, FileName) <= Returned)
+        {
+            FSUTIL_FILE_NAME_INFORMATION *Entry = (FSUTIL_FILE_NAME_INFORMATION *)(Output + Offset);
+            DWORD Chars = min(Entry->FileNameLength, Returned - Offset - FIELD_OFFSET(FSUTIL_FILE_NAME_INFORMATION, FileName)) / sizeof(WCHAR);
+
+            _ftprintf(stdout, _T("%.*ls\n"), (int)Chars, Entry->FileName);
+            Found = TRUE;
+            /* An entry that runs past the answer ends it */
+            if (Entry->FileNameLength > Returned - Offset - FIELD_OFFSET(FSUTIL_FILE_NAME_INFORMATION, FileName))
+                break;
+            Offset += (FIELD_OFFSET(FSUTIL_FILE_NAME_INFORMATION, FileName) + Entry->FileNameLength + 7) & ~7;
+        }
+        Input.Restart = 0;
+    }
+    CloseHandle(Handle);
+    if (!Found)
+        _ftprintf(stdout, _T("No files were found\n"));
+    return 0;
+}
+
+/* FSCTL_QUERY_FILE_LAYOUT records, by their offsets */
+#define FSUTIL_LAYOUT_SELECTION 0x0000E1FF /* everything, with parsed information for each kind of stream */
+#define FSUTIL_LAYOUT_FILTER_FILEID 2
+
+typedef struct
+{
+    ULONG FilterEntryCount;
+    ULONG Flags;
+    ULONG FilterType;
+    ULONG Reserved;
+    ULONGLONG Start;
+    ULONGLONG End;
+} FSUTIL_LAYOUT_INPUT;
+
+typedef struct
+{
+    ULONG FileEntryCount;
+    ULONG FirstFileOffset;
+    ULONG Flags;
+    ULONG Reserved;
+} FSUTIL_LAYOUT_OUTPUT;
+
+typedef struct
+{
+    ULONG Version;
+    ULONG NextFileOffset;
+    ULONG Flags;
+    ULONG FileAttributes;
+    ULONGLONG FileReferenceNumber;
+    ULONG FirstNameOffset;
+    ULONG FirstStreamOffset;
+    ULONG ExtraInfoOffset;
+    ULONG ExtraInfoLength;
+} FSUTIL_LAYOUT_FILE;
+
+typedef struct
+{
+    ULONG NextNameOffset;
+    ULONG Flags;
+    ULONGLONG ParentFileReferenceNumber;
+    ULONG FileNameLength;
+    ULONG Reserved;
+    WCHAR FileName[1];
+} FSUTIL_LAYOUT_NAME;
+
+typedef struct
+{
+    ULONG Version;
+    ULONG NextStreamOffset;
+    ULONG Flags;
+    ULONG ExtentInformationOffset;
+    LONGLONG AllocationSize;
+    LONGLONG EndOfFile;
+    ULONG StreamInformationOffset;
+    ULONG AttributeTypeCode;
+    ULONG AttributeFlags;
+    ULONG StreamIdentifierLength;
+    WCHAR StreamIdentifier[1];
+} FSUTIL_LAYOUT_STREAM;
+
+typedef struct
+{
+    const WCHAR *Name;
+    ULONG Bit;
+} FSUTIL_BIT_NAME;
+
+static const FSUTIL_BIT_NAME FsutilFileAttributeNames[] =
+{
+    { L"Read Only", FILE_ATTRIBUTE_READONLY }, { L"Hidden", FILE_ATTRIBUTE_HIDDEN }, { L"System", FILE_ATTRIBUTE_SYSTEM },
+    { L"Directory", FILE_ATTRIBUTE_DIRECTORY }, { L"Archive", FILE_ATTRIBUTE_ARCHIVE }, { L"Device", FILE_ATTRIBUTE_DEVICE },
+    { L"Normal", FILE_ATTRIBUTE_NORMAL }, { L"Temporary", FILE_ATTRIBUTE_TEMPORARY }, { L"Sparse", FILE_ATTRIBUTE_SPARSE_FILE },
+    { L"Reparse Point", FILE_ATTRIBUTE_REPARSE_POINT }, { L"Compressed", FILE_ATTRIBUTE_COMPRESSED },
+    { L"Offline", FILE_ATTRIBUTE_OFFLINE }, { L"Not Content Indexed", FILE_ATTRIBUTE_NOT_CONTENT_INDEXED },
+    { L"Encrypted", FILE_ATTRIBUTE_ENCRYPTED }, { L"Integrity Stream", 0x8000 }, { L"Virtual", 0x10000 },
+    { L"No Scrub Data", 0x20000 }, { NULL, 0 }
+};
+
+static const FSUTIL_BIT_NAME FsutilStreamFlagNames[] =
+{
+    { L"Immovable", 0x1 }, { L"Pinned", 0x2 }, { L"Resident", 0x4 }, { L"No clusters allocated", 0x8 },
+    { L"Has Parsed Information", 0x10 }, { NULL, 0 }
+};
+
+/* "0x00000220: Archive | Sparse", or *NONE* */
+static void
+PrintBits(const WCHAR *Label, ULONG Value, const FSUTIL_BIT_NAME *Names)
+{
+    BOOL First = TRUE;
+
+    _ftprintf(stdout, _T("%s: 0x%08lx: "), Label, Value);
+    for (; Names->Name; Names++)
+    {
+        if (!(Value & Names->Bit))
+            continue;
+        _ftprintf(stdout, _T("%s%ls"), First ? _T("") : _T(" | "), Names->Name);
+        First = FALSE;
+    }
+    _ftprintf(stdout, _T("%s\n"), First ? _T("*NONE*") : _T(""));
+}
+
+/* 6391104 as "6,391,104" */
+static void
+FormatThousands(ULONGLONG Value, WCHAR *Text, size_t Chars)
+{
+    WCHAR Digits[32];
+    size_t Count, i, Out = 0;
+
+    Count = swprintf(Digits, ARRAYSIZE(Digits), L"%I64u", Value);
+    for (i = 0; i < Count && Out + 2 < Chars; i++)
+    {
+        if (i && (Count - i) % 3 == 0)
+            Text[Out++] = L',';
+        Text[Out++] = Digits[i];
+    }
+    Text[Out] = 0;
+}
+
+/* "1.0 MB": a tenth of the largest unit not above the value, kilobytes at least */
+static void
+FormatUnits(ULONGLONG Value, WCHAR *Number, size_t NumberChars, const WCHAR **Unit)
+{
+    static const WCHAR *Units[] = { L"KB", L"MB", L"GB", L"TB", L"PB" };
+    double Scaled = (double)Value / 1024;
+    int i = 0;
+
+    while (Scaled >= 1024 && i + 1 < (int)ARRAYSIZE(Units))
+    {
+        Scaled /= 1024;
+        i++;
+    }
+    swprintf(Number, NumberChars, L"%.1f", Scaled);
+    *Unit = Units[i];
+}
+
+/* Data sizes right-aligned to the width of the stream size, as "        0 (0.0 KB)" */
+static void
+PrintDataSize(const TCHAR *Label, ULONGLONG Value, int Width, int UnitWidth)
+{
+    WCHAR Number[32], Scaled[32];
+    const WCHAR *Unit;
+
+    FormatThousands(Value, Number, ARRAYSIZE(Number));
+    FormatUnits(Value, Scaled, ARRAYSIZE(Scaled), &Unit);
+    _ftprintf(stdout, _T("    %-20s: %*ls (%*ls %ls)\n"), Label, Width, Number, UnitWidth, Scaled, Unit);
+}
+
+static void
+PrintTime(const TCHAR *Label, LONGLONG Time)
+{
+    FILETIME File;
+    SYSTEMTIME System;
+
+    File.dwLowDateTime = (DWORD)Time;
+    File.dwHighDateTime = (DWORD)(Time >> 32);
+    if (!FileTimeToSystemTime(&File, &System))
+        ZeroMemory(&System, sizeof(System));
+    _ftprintf(stdout, _T("%-24s: %u/%u/%u %u:%02u:%02u\n"), Label, System.wMonth, System.wDay, System.wYear,
+              System.wHour, System.wMinute, System.wSecond);
+}
+
+/* Whether Length bytes at Offset lie inside the answer */
+#define FSUTIL_INSIDE(Base, Offset, Length, Size) ((Offset) <= (Size) && (Length) <= (Size) - (Offset) && !((Offset) & 3))
+
+static void
+PrintLayoutStream(const BYTE *Buffer, DWORD Size, DWORD Offset)
+{
+    const FSUTIL_LAYOUT_STREAM *Stream = (const FSUTIL_LAYOUT_STREAM *)(Buffer + Offset);
+    DWORD IdChars = Stream->StreamIdentifierLength / sizeof(WCHAR);
+    WCHAR Number[32], Scaled[32];
+    const WCHAR *Unit;
+    int Width, UnitWidth;
+
+    if (!FSUTIL_INSIDE(Buffer, Offset + FIELD_OFFSET(FSUTIL_LAYOUT_STREAM, StreamIdentifier), Stream->StreamIdentifierLength, Size))
+        IdChars = 0;
+    _ftprintf(stdout, _T("Stream                  : 0x%03lx  "), Stream->AttributeTypeCode);
+    if (IdChars)
+        _ftprintf(stdout, _T("%.*ls\n"), (int)IdChars, Stream->StreamIdentifier);
+    else if (Stream->AttributeTypeCode == 0xA0)
+        _ftprintf(stdout, _T(":$I30:$INDEX_ALLOCATION\n"));
+    else
+        _ftprintf(stdout, _T("::$DATA\n"));
+    PrintBits(_T("    Attributes          "), Stream->AttributeFlags, FsutilFileAttributeNames);
+    PrintBits(_T("    Flags               "), Stream->Flags, FsutilStreamFlagNames);
+
+    /* Data streams show their sizes with units too, and the valid data length when it was parsed */
+    if (Stream->AttributeTypeCode == 0x80)
+    {
+        FormatThousands(Stream->EndOfFile, Number, ARRAYSIZE(Number));
+        FormatUnits(Stream->EndOfFile, Scaled, ARRAYSIZE(Scaled), &Unit);
+        Width = (int)wcslen(Number);
+        UnitWidth = (int)wcslen(Scaled);
+        PrintDataSize(_T("Size"), Stream->EndOfFile, Width, UnitWidth);
+        PrintDataSize(_T("Allocated Size"), Stream->AllocationSize, Width, UnitWidth);
+        if ((Stream->Flags & 0x10) && Stream->StreamInformationOffset &&
+            FSUTIL_INSIDE(Buffer, Offset + Stream->StreamInformationOffset, 24, Size))
+        {
+            PrintDataSize(_T("Vdl"), *(const ULONGLONG *)(Buffer + Offset + Stream->StreamInformationOffset + 16), Width, UnitWidth);
+        }
+    }
+    else
+    {
+        FormatThousands(Stream->EndOfFile, Number, ARRAYSIZE(Number));
+        _ftprintf(stdout, _T("    Size                : %ls\n"), Number);
+        FormatThousands(Stream->AllocationSize, Number, ARRAYSIZE(Number));
+        _ftprintf(stdout, _T("    Allocated Size      : %ls\n"), Number);
+    }
+    if (Stream->ExtentInformationOffset && FSUTIL_INSIDE(Buffer, Offset + Stream->ExtentInformationOffset, 12, Size))
+        _ftprintf(stdout, _T("    Extents             : %lu Extents\n"), *(const ULONG *)(Buffer + Offset + Stream->ExtentInformationOffset + 8));
+}
+
+static void
+PrintLayoutFile(const BYTE *Buffer, DWORD Size, DWORD Offset)
+{
+    const FSUTIL_LAYOUT_FILE *File = (const FSUTIL_LAYOUT_FILE *)(Buffer + Offset);
+    DWORD Next;
+    unsigned Guard;
+
+    _ftprintf(stdout, _T("\n********* File 0x%016I64x *********\n"), File->FileReferenceNumber);
+    _ftprintf(stdout, _T("File reference number   : 0x%016I64x\n"), File->FileReferenceNumber);
+    PrintBits(_T("File attributes         "), File->FileAttributes, FsutilFileAttributeNames);
+    _ftprintf(stdout, _T("File entry flags        : 0x%08lx\n"), File->Flags);
+
+    /* Names in record order: both namespaces, the long name, the short name, or another hard link */
+    for (Next = File->FirstNameOffset ? Offset + File->FirstNameOffset : 0, Guard = 0;
+         Next && Guard < 4096 && FSUTIL_INSIDE(Buffer, Next, FIELD_OFFSET(FSUTIL_LAYOUT_NAME, FileName), Size);
+         Guard++)
+    {
+        const FSUTIL_LAYOUT_NAME *Name = (const FSUTIL_LAYOUT_NAME *)(Buffer + Next);
+        static const TCHAR *Kinds[] = { _T("HLINK Name   "), _T("NTFS Name    "), _T("DOS Name     "), _T("NTFS+DOS Name") };
+        DWORD Chars = FSUTIL_INSIDE(Buffer, Next + FIELD_OFFSET(FSUTIL_LAYOUT_NAME, FileName), Name->FileNameLength, Size) ?
+                      Name->FileNameLength / sizeof(WCHAR) : 0;
+
+        _ftprintf(stdout, _T("Link (ParentID: Name)   : 0x%016I64x: %s: %.*ls\n"), Name->ParentFileReferenceNumber,
+                  Kinds[Name->Flags & 3], (int)Chars, Name->FileName);
+        Next = Name->NextNameOffset ? Next + Name->NextNameOffset : 0;
+    }
+
+    /* Times, the change journal and the owner, from the extra information */
+    if (File->ExtraInfoOffset && FSUTIL_INSIDE(Buffer, Offset + File->ExtraInfoOffset, 60, Size))
+    {
+        const BYTE *Info = Buffer + Offset + File->ExtraInfoOffset;
+        WCHAR Number[32];
+
+        PrintTime(_T("Creation Time"), *(const LONGLONG *)(Info + 0));
+        PrintTime(_T("Last Access Time"), *(const LONGLONG *)(Info + 8));
+        PrintTime(_T("Last Write Time"), *(const LONGLONG *)(Info + 16));
+        PrintTime(_T("Change Time"), *(const LONGLONG *)(Info + 24));
+        FormatThousands(*(const ULONGLONG *)(Info + 48), Number, ARRAYSIZE(Number));
+        _ftprintf(stdout, _T("LastUsn                 : %ls\n"), Number);
+        _ftprintf(stdout, _T("OwnerId                 : %lu\n"), *(const ULONG *)(Info + 40));
+        _ftprintf(stdout, _T("SecurityId              : %lu\n"), *(const ULONG *)(Info + 44));
+        _ftprintf(stdout, _T("StorageReserveId        : %lu\n"), *(const ULONG *)(Info + 56));
+    }
+
+    for (Next = File->FirstStreamOffset ? Offset + File->FirstStreamOffset : 0, Guard = 0;
+         Next && Guard < 4096 && FSUTIL_INSIDE(Buffer, Next, FIELD_OFFSET(FSUTIL_LAYOUT_STREAM, StreamIdentifier), Size);
+         Guard++)
+    {
+        PrintLayoutStream(Buffer, Size, Next);
+        Next = ((const FSUTIL_LAYOUT_STREAM *)(Buffer + Next))->NextStreamOffset ?
+               Next + ((const FSUTIL_LAYOUT_STREAM *)(Buffer + Next))->NextStreamOffset : 0;
+    }
+}
+
+/* Everything the file system keeps about one file: names, times, owner, and each stream */
+static int
+LayoutMain(int argc, const TCHAR *argv[])
+{
+    static DECLSPEC_ALIGN(8) BYTE Output[64 * 1024];
+    FSUTIL_LAYOUT_INPUT Input;
+    BY_HANDLE_FILE_INFORMATION Info;
+    TCHAR Full[MAX_PATH], Root[MAX_PATH], Device[16];
+    const TCHAR *Path;
+    HANDLE File, Volume;
+    DWORD Returned;
+    const FSUTIL_LAYOUT_OUTPUT *Header = (const FSUTIL_LAYOUT_OUTPUT *)Output;
+
+    if (argc < 2)
+    {
+        _ftprintf(stdout, _T("Usage  : fsutil file layout [options] <filename>\n\n")
+                          _T("Options:\n")
+                          _T("   /v   Verbose mode - displays attribute buffer hex dump for $EA and\n")
+                          _T("        $REPARSE_POINT.\n\n")
+                          _T(" Eg: fsutil file layout C:\\testfile.txt\n")
+                          _T("     fsutil file layout /v C:\\testfile.txt\n"));
+        return argc == 1 ? 0 : 1;
+    }
+    /* Options come before the file name */
+    if (argc == 3 && !_tcsicmp(argv[1], _T("/v")))
+        Path = argv[2];
+    else if (argc == 2)
+        Path = argv[1];
+    else
+        return LayoutMain(0, argv);
+
+    /* The volume root is no file to describe */
+    if (!GetFullPathName(Path, ARRAYSIZE(Full), Full, NULL) || !GetVolumePathName(Full, Root, ARRAYSIZE(Root)))
+        return LastError();
+    if (!_tcsicmp(Full, Root))
+    {
+        PrintErrorMessage(ERROR_INVALID_NAME);
+        return 1;
+    }
+    File = OpenTarget(Path, FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT);
+    if (File == INVALID_HANDLE_VALUE)
+        return 1;
+    if (!GetFileInformationByHandle(File, &Info))
+    {
+        DWORD Error = GetLastError();
+
+        CloseHandle(File);
+        PrintErrorMessage(Error);
+        return 1;
+    }
+    CloseHandle(File);
+
+    /* The query goes to the volume, for this one file */
+    if (_tcslen(Root) < 2 || Root[1] != _T(':'))
+    {
+        PrintErrorMessage(ERROR_INVALID_NAME);
+        return 1;
+    }
+    _stprintf(Device, _T("\\\\.\\%c:"), Root[0]);
+    Volume = OpenTarget(Device, GENERIC_READ, 0);
+    if (Volume == INVALID_HANDLE_VALUE)
+        return 1;
+    ZeroMemory(&Input, sizeof(Input));
+    Input.FilterEntryCount = 1;
+    Input.Flags = FSUTIL_LAYOUT_SELECTION;
+    Input.FilterType = FSUTIL_LAYOUT_FILTER_FILEID;
+    Input.Start = Input.End = ((ULONGLONG)Info.nFileIndexHigh << 32) | Info.nFileIndexLow;
+    if (!DeviceIoControl(Volume, FSCTL_QUERY_FILE_LAYOUT, &Input, sizeof(Input), Output, sizeof(Output), &Returned, NULL))
+    {
+        DWORD Error = GetLastError();
+
+        CloseHandle(Volume);
+        PrintErrorMessage(Error);
+        return 1;
+    }
+    CloseHandle(Volume);
+    if (Returned >= sizeof(*Header) && Header->FileEntryCount &&
+        FSUTIL_INSIDE(Output, Header->FirstFileOffset, sizeof(FSUTIL_LAYOUT_FILE), Returned))
+    {
+        PrintLayoutFile(Output, Returned, Header->FirstFileOffset);
+    }
     return 0;
 }
 

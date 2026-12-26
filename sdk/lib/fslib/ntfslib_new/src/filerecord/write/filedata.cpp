@@ -3624,12 +3624,13 @@ FileRecord::SetFileDataSize(_In_ AttributeType AttrType,
             }
             if (NT_SUCCESS(Status) &&
                 OldDataLength == 0 &&
-                AttributeOwner == this)
+                AttributeOwner == this &&
+                TargetAttribute->Flags == ATTR_SPARSE)
             {
-                Status = SetZeroData(AttrType,
-                                     StreamName,
-                                     0,
-                                     NewSize);
+                (VOID)SetZeroData(AttrType,
+                                  StreamName,
+                                  0,
+                                  NewSize);
             }
             return Status;
         }

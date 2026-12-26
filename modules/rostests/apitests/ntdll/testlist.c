@@ -36,6 +36,7 @@ extern void func_DpcBehaviorRegistry(void);
 extern void func_FileProcessIds(void);
 extern void func_FileLayout(void);
 extern void func_FindFilesBySid(void);
+extern void func_FsControlInformation(void);
 extern void func_FileStatInformation(void);
 extern void func_arm64_chpe(void);
 extern void func_wow64_startup(void);
@@ -405,6 +406,7 @@ const struct test winetest_testlist[] =
     { "FileProcessIds",                 func_FileProcessIds },
     { "FileLayout",                     func_FileLayout },
     { "FindFilesBySid",                 func_FindFilesBySid },
+    { "FsControlInformation",           func_FsControlInformation },
     { "NtQueryDirectoryFile",           func_NtQueryDirectoryFile },
     { "NtQueryInformationProcess",      func_NtQueryInformationProcess },
     { "NtQueryInformationThread",       func_NtQueryInformationThread },

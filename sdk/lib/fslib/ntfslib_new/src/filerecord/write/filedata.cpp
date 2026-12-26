@@ -3627,7 +3627,7 @@ FileRecord::SetFileDataSize(_In_ AttributeType AttrType,
                 AttributeOwner == this &&
                 TargetAttribute->Flags == ATTR_SPARSE)
             {
-                (VOID)SetZeroData(AttrType,
+                (void)SetZeroData(AttrType,
                                   StreamName,
                                   0,
                                   NewSize);

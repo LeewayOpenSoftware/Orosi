@@ -485,6 +485,7 @@ START_TEST(FileLayout)
                           Stream->ExtentInformationOffset);
                     /* fsutil file layout on Windows 11 shows the sparse data stream as 0x200 Sparse */
                     ok(Stream->AttributeFlags == FILE_ATTRIBUTE_SPARSE_FILE, "sparse: attribute flags %lx\n", Stream->AttributeFlags);
+                    ok(Stream->Flags & 0x8, "sparse: data flags %lx, no clusters expected\n", Stream->Flags);
                 }
             }
         }

@@ -8,6 +8,12 @@
 #pragma once
 
 NTSTATUS
+NtfsQueryQuotaControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Out_ PFILE_FS_CONTROL_INFORMATION Info,
+    _Inout_ PULONG Length);
+
+NTSTATUS
 NtfsFindFilesBySid(
     _In_ PDEVICE_OBJECT VolumeDeviceObject,
     _In_ PIRP Irp,

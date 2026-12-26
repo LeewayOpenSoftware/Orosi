@@ -147,6 +147,77 @@ NtfsFindSidQuotaTracked(
     return Data && DataLength >= 8 && (*(PULONG)(Data + 4) & NTFS_QUOTA_FLAG_TRACKING_ENABLED);
 }
 
+/* Quota record flags of $Q entries and the FILE_VC_* control flags they answer as */
+#define NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED 0x00000020
+#define NTFS_QUOTA_FLAG_TRACKING_REQUESTED  0x00000040
+#define NTFS_QUOTA_FLAG_LOG_THRESHOLD       0x00000080
+#define NTFS_QUOTA_FLAG_LOG_LIMIT           0x00000100
+#define NTFS_QUOTA_FLAG_OUT_OF_DATE         0x00000200
+
+/* The defaults entry: version, flags, bytes used, change time, then the default threshold and limit */
+#define NTFS_QUOTA_DEFAULTS_THRESHOLD     0x18
+#define NTFS_QUOTA_DEFAULTS_LIMIT         0x20
+
+/* FileFsControlInformation from the quota defaults entry of $Extend\$Quota */
+NTSTATUS
+NtfsQueryQuotaControl(
+    _In_ PDEVICE_OBJECT VolumeDeviceObject,
+    _Out_ PFILE_FS_CONTROL_INFORMATION Info,
+    _Inout_ PULONG Length)
+{
+    PVolumeContextBlock VolCB = (PVolumeContextBlock)VolumeDeviceObject->DeviceExtension;
+    ULONG RecordLength, RootLength, DataLength = 0, Id = NTFS_QUOTA_DEFAULTS_ID, Flags = 0;
+    PUCHAR Record, Root, Data = NULL;
+    BOOLEAN Read;
+
+    if (*Length < sizeof(FILE_FS_CONTROL_INFORMATION))
+        return STATUS_INFO_LENGTH_MISMATCH;
+    if (!VolCB || !VolCB->DiskVolume)
+        return STATUS_INVALID_PARAMETER;
+    Record = ExAllocatePoolWithTag(PagedPool, NTFS_FIND_SID_RECORD_MAX, TAG_NTFS);
+    if (!Record)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+    RtlZeroMemory(Info, sizeof(*Info));
+    /* Without a defaults entry the volume answers as one with quotas off and no default limits */
+    Info->DefaultQuotaThreshold.QuadPart = -1;
+    Info->DefaultQuotaLimit.QuadPart = -1;
+
+    KeEnterCriticalRegion();
+    NtfsAcquireMetadata(VolCB);
+    Read = NtfsFindSidReadQuota(NtfsVolumeGetMft(VolCB->DiskVolume), Record, &RecordLength);
+    if (Read)
+    {
+        Root = NtfsFindSidResidentValue(Record, RecordLength, TypeIndexRoot, L"$Q", &RootLength);
+        Data = Root ? NtfsFindSidIndexData(Root, RootLength, &Id, sizeof(Id), &DataLength) : NULL;
+        if (Data && DataLength >= NTFS_QUOTA_DEFAULTS_LIMIT + sizeof(LONGLONG))
+        {
+            Flags = *(PULONG)(Data + 4);
+            Info->DefaultQuotaThreshold.QuadPart = *(PLONGLONG)(Data + NTFS_QUOTA_DEFAULTS_THRESHOLD);
+            Info->DefaultQuotaLimit.QuadPart = *(PLONGLONG)(Data + NTFS_QUOTA_DEFAULTS_LIMIT);
+        }
+    }
+    NtfsReleaseMetadata(VolCB);
+    KeLeaveCriticalRegion();
+    ExFreePoolWithTag(Record, TAG_NTFS);
+
+    if (Flags & NTFS_QUOTA_FLAG_TRACKING_ENABLED)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTA_TRACK;
+    if (Flags & NTFS_QUOTA_FLAG_ENFORCEMENT_ENABLED)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTA_ENFORCE;
+    if (Flags & NTFS_QUOTA_FLAG_LOG_THRESHOLD)
+        Info->FileSystemControlFlags |= FILE_VC_LOG_QUOTA_THRESHOLD;
+    if (Flags & NTFS_QUOTA_FLAG_LOG_LIMIT)
+        Info->FileSystemControlFlags |= FILE_VC_LOG_QUOTA_LIMIT;
+    if (Flags & NTFS_QUOTA_FLAG_OUT_OF_DATE)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTAS_INCOMPLETE;
+    if (Flags & NTFS_QUOTA_FLAG_TRACKING_REQUESTED)
+        Info->FileSystemControlFlags |= FILE_VC_QUOTAS_REBUILDING;
+
+    *Length -= sizeof(FILE_FS_CONTROL_INFORMATION);
+    return STATUS_SUCCESS;
+}
+
 /* Looks the SID up in $O and returns its owner id, as Windows does before it searches */
 static
 BOOLEAN

@@ -8,6 +8,7 @@
  */
 
 #include "ntfspch.h"
+#include "findsid.h"
 
 extern NPAGED_LOOKASIDE_LIST FileCBLookasideList;
 
@@ -354,6 +355,10 @@ NtfsFsdQueryVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                          &BufferLength);
             break;
         case FileFsControlInformation:
+            Status = NtfsQueryQuotaControl(VolumeDeviceObject,
+                                           (PFILE_FS_CONTROL_INFORMATION)SystemBuffer,
+                                           &BufferLength);
+            break;
         case FileFsDeviceInformation:
         case FileFsDriverPathInformation:
             Status = STATUS_NOT_IMPLEMENTED;

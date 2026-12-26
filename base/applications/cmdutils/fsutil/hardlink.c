@@ -50,7 +50,7 @@ CreateMain(int argc, const TCHAR *argv[])
     }
 
     /* Print the status */
-    _ftprintf(stdout, _T("Hard link created for %s <=> %s\n"), Target, Source);
+    _ftprintf(stdout, _T("Hard link created for %s <<===>> %s\n"), Target, Source);
 
     return 0;
 }

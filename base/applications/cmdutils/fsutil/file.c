@@ -937,9 +937,10 @@ LayoutMain(int argc, const TCHAR *argv[])
     static DECLSPEC_ALIGN(8) BYTE Output[64 * 1024];
     FSUTIL_LAYOUT_INPUT Input;
     BY_HANDLE_FILE_INFORMATION Info;
-    TCHAR Full[MAX_PATH], Root[MAX_PATH], Device[16];
+    TCHAR Full[MAX_PATH], Root[MAX_PATH], Device[MAX_PATH];
     const TCHAR *Path;
     HANDLE File, Volume;
+    size_t DeviceChars;
     DWORD Returned;
     const FSUTIL_LAYOUT_OUTPUT *Header = (const FSUTIL_LAYOUT_OUTPUT *)Output;
 
@@ -982,13 +983,12 @@ LayoutMain(int argc, const TCHAR *argv[])
     }
     CloseHandle(File);
 
-    /* The query goes to the volume, for this one file */
-    if (_tcslen(Root) < 2 || Root[1] != _T(':'))
-    {
-        PrintErrorMessage(ERROR_INVALID_NAME);
-        return 1;
-    }
-    _stprintf(Device, _T("\\\\.\\%c:"), Root[0]);
+    /* The query goes to the volume that holds the file, also when it is mounted in a folder */
+    if (!GetVolumeNameForVolumeMountPoint(Root, Device, ARRAYSIZE(Device)))
+        return LastError();
+    DeviceChars = _tcslen(Device);
+    if (DeviceChars && Device[DeviceChars - 1] == _T('\\'))
+        Device[DeviceChars - 1] = _T('\0');
     Volume = OpenTarget(Device, GENERIC_READ, 0);
     if (Volume == INVALID_HANDLE_VALUE)
         return 1;

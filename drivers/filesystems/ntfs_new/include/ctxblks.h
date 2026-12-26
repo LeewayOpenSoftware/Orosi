@@ -452,6 +452,9 @@ typedef struct _FCB
     ULONG UsnSourceInfo;
     /* Set by cleanup before it cancels this handle's waiting journal reads */
     BOOLEAN UsnCleanedUp;
+    /* Directory entries already searched by FSCTL_FIND_FILES_BY_SID on this handle */
+    ULONG FindSidNextEntry;
+    BOOLEAN FindSidStarted;
 
     // Used for file name information;
     UNICODE_STRING FileName;

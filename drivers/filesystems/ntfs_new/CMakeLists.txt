@@ -4,6 +4,7 @@ list(APPEND SOURCE
      ea.c
      fastio.c
      fileinfo.c
+    findsid.c
      fsctrl.c
      layout.c
      ntblockio.c

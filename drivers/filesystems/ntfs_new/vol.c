@@ -418,6 +418,10 @@ NtfsFsdSetVolumeInformation(_In_ PDEVICE_OBJECT VolumeDeviceObject,
                                         &BufferLength);
             break;
         case FileFsControlInformation:
+            Status = NtfsSetQuotaControl(VolumeDeviceObject,
+                                         (PFILE_FS_CONTROL_INFORMATION)SystemBuffer,
+                                         &BufferLength);
+            break;
         case FileFsObjectIdInformation:
         default:
             Status = STATUS_NOT_IMPLEMENTED;

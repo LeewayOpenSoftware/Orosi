@@ -1953,6 +1953,12 @@ NtfsCheckObjectIdSupport(
     _In_ PVolume DiskVolume);
 
 NTSTATUS
+NtfsWriteQuotaDefaults(
+    _In_ PVolume DiskVolume,
+    _In_reads_bytes_(DataLength) const VOID* Data,
+    _In_ ULONG DataLength);
+
+NTSTATUS
 NtfsUpdateObjectIdIndex(
     _In_ PVolume DiskVolume,
     _In_ const ObjectIdEx* ObjectId,

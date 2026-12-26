@@ -488,9 +488,46 @@ START_TEST(FileLayout)
                     ok(Stream->Flags & 0x8, "sparse: data flags %lx, no clusters expected\n", Stream->Flags);
                 }
             }
+            {
+                static const char Data[] = "written after the extend";
+                char Back[sizeof(Data)], Head[16], Zero[16] = { 0 };
+
+                ok(SetFilePointer(hFile, 600000, NULL, FILE_BEGIN) == 600000 &&
+                   WriteFile(hFile, Data, sizeof(Data), &Done, NULL) && Done == sizeof(Data) && FlushFileBuffers(hFile),
+                   "sparse: write after the extend failed (%lu)\n", GetLastError());
+                ok(SetFilePointer(hFile, 600000, NULL, FILE_BEGIN) == 600000 &&
+                   ReadFile(hFile, Back, sizeof(Back), &Done, NULL) && Done == sizeof(Back) && !memcmp(Back, Data, sizeof(Data)),
+                   "sparse: data written after the extend did not read back (%lu)\n", GetLastError());
+                ok(SetFilePointer(hFile, 0, NULL, FILE_BEGIN) == 0 &&
+                   ReadFile(hFile, Head, sizeof(Head), &Done, NULL) && Done == sizeof(Head) && !memcmp(Head, Zero, sizeof(Zero)),
+                   "sparse: the range before the write is not zero (%lu)\n", GetLastError());
+                ok(GetFileSize(hFile, NULL) == 1024 * 1024, "sparse: size %lu\n", GetFileSize(hFile, NULL));
+            }
         }
         else
             skip("no sparse temp file on the system volume (%lu)\n", GetLastError());
+        if (hFile != INVALID_HANDLE_VALUE)
+            CloseHandle(hFile);
+    }
+
+    {
+        WCHAR Temp[MAX_PATH], Path[MAX_PATH];
+        USHORT Format = COMPRESSION_FORMAT_DEFAULT;
+        HANDLE hFile;
+        DWORD Done;
+
+        GetTempPathW(MAX_PATH, Temp);
+        StringCchPrintfW(Path, MAX_PATH, L"%lsLayout compressed %lu.bin", Temp, GetCurrentProcessId());
+        hFile = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        if (hFile != INVALID_HANDLE_VALUE && towupper(Path[0]) == towupper(Root[0]) &&
+            DeviceIoControl(hFile, FSCTL_SET_COMPRESSION, &Format, sizeof(Format), NULL, 0, &Done, NULL))
+        {
+            ok(SetFilePointer(hFile, 1024 * 1024, NULL, FILE_BEGIN) == 1024 * 1024 && SetEndOfFile(hFile),
+               "compressed: extending an empty file failed (%lu)\n", GetLastError());
+            ok(GetFileSize(hFile, NULL) == 1024 * 1024, "compressed: size %lu\n", GetFileSize(hFile, NULL));
+        }
+        else
+            skip("no compressed temp file on the system volume (%lu)\n", GetLastError());
         if (hFile != INVALID_HANDLE_VALUE)
             CloseHandle(hFile);
     }
